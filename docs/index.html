@@ -3124,10 +3124,12 @@ function doDownload(custom) {
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+  try { if (localStorage.getItem('b303nodlmsg')) { closeModal(); return; } } catch (e) {}      // "DON'T SHOW AGAIN" was tapped: the file just downloads
   modal({
     title: 'MIDI DOWNLOADED', file: name,
     text: '16 bars in ' + ROOTS[curRoot % 12] + ' ' + SCALES[curScale].n + ' at ' + Math.round(P.tempo) + ' bpm. If nothing downloaded, your browser blocked it.' + (LIB.length >= LIB_MIN ? ' Style: learned from ' + LIB.length + ' downloads.' : ' Style: ' + LIB.length + ' of ' + LIB_MIN + ' downloads to start learning.'),
     buttons: [{ label: 'DOWNLOAD AGAIN', col: '--v', close: false, onclick: () => { const b2 = document.createElement('a'); b2.href = url; b2.download = name; document.body.appendChild(b2); b2.click(); b2.remove(); } },
+              { label: "DON'T SHOW AGAIN", col: '--p', onclick: () => { try { localStorage.setItem('b303nodlmsg', '1'); } catch (e) {} } },
               { label: 'OK', primary: true }]
   });
 }
