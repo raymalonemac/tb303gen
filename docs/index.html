@@ -3375,6 +3375,11 @@ function init() {
   $('#prevBtn').onclick = () => J.on ? jukeStep(-1) : goHistory(hpos - 1);
   $('#nextBtn').onclick = () => J.on ? jukeStep(1) : goHistory(hpos + 1);
   $('#playBtn').onclick = () => playing ? stopPlay() : startPlay();
+  document.addEventListener('keydown', e => {                 // Return in an open box presses its main key (SAVE / OK) even before the name box is tapped
+    if (e.key !== 'Enter' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !$('#modal').classList.contains('open')) return;
+    const tag = e.target && e.target.tagName, inBox = e.target && e.target.closest && e.target.closest('#modal'); if (tag === 'INPUT' || (inBox && (tag === 'BUTTON' || tag === 'A'))) return;
+    const pk = $('#modal .btn.primary'); if (pk) { e.preventDefault(); pk.click(); }
+  });
   document.addEventListener('keydown', e => {                 // Enter = generate, left / right = previous / next, down = save to drive
     if (!['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'd', 'D', 's', 'S'].includes(e.key)) return;
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
