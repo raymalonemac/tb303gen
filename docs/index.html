@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
 <title>BASSLINER303</title>
 <script>
 /* ===================== SETTINGS: the only thing to edit before publishing =====================
@@ -17,7 +18,9 @@
 window.B303_CFG = { driveClientId: '', cfBeaconToken: '', trackUrl: 'https://still-mode-b702.iraymalone.workers.dev' };
 if (!window.B303_CFG.driveClientId) document.documentElement.classList.add('nodrive');
 /* https://.../?style=acid opens the page in the acid skin */
-try { const q = new URLSearchParams(location.search); if (String(q.get('style') || '').toLowerCase() === 'acid' || q.has('acid')) window.B303_STYLE = 'acid'; } catch (e) {}
+/* the page opens in smiley (acid) mode with the colour cycle already running, as if the smiley had been triple-tapped; ?style=normal opens the plain skin */
+window.B303_STYLE = 'acid'; window.B303_RAINBOW = true;
+try { const q = new URLSearchParams(location.search); if (['normal', 'plain', 'dark'].indexOf(String(q.get('style') || '').toLowerCase()) >= 0) { window.B303_STYLE = ''; window.B303_RAINBOW = false; } } catch (e) {}
 </script>
 <style>
 :root{
@@ -3489,9 +3492,26 @@ function setAcid(on) {
     if (n >= 3) { n = 0; rainbowOn ? stopRainbow() : startRainbow(); return; }
     tm = setTimeout(() => { if (n === 1) setAcid(!acidOn); n = 0; }, 420);
   }); }
-if (window.B303_STYLE === 'acid') setAcid(true); // https://.../?style=acid starts in the acid skin
+if (window.B303_STYLE === 'acid') setAcid(true);   // opens in the acid skin (?style=normal for the plain one)
+if (window.B303_RAINBOW) startRainbow();      // ...with the colour cycle on
 
 init();
+/* FULL SCREEN: browsers only allow it after a tap, so the page goes full screen on the very first tap / key press (desktop and Android).
+   iPhone Safari has no full screen for web pages: add the page to the Home Screen (Share > Add to Home Screen) and it opens full screen.
+   ?fs=0 turns this off; Esc leaves full screen as usual. */
+(function () {
+  try {
+    if (new URLSearchParams(location.search).get('fs') === '0') return;
+    const de = document.documentElement;
+    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled) || !(de.requestFullscreen || de.webkitRequestFullscreen)) return;
+    if (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches) return;
+    const go = () => {
+      removeEventListener('pointerup', go, true); removeEventListener('keydown', go, true);
+      try { const p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    };
+    addEventListener('pointerup', go, true); addEventListener('keydown', go, true);
+  } catch (e) {}
+})();
 })();
 </script>
 <script>

@@ -1,0 +1,10 @@
+{
+  "name": "BASSLINER303",
+  "short_name": "BASSLINER",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#04080c",
+  "theme_color": "#04080c"
+}
