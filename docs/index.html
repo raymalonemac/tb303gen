@@ -3503,8 +3503,21 @@ init();
     }
     if (!C.trackUrl) return;
     const send = t => { try { fetch(C.trackUrl, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify({ id: id, t: t }) }); } catch (e) {} };
-    send('start');
-    setInterval(function () { if (!document.hidden) send('ping'); }, 30000);   // every 30 s while the tab is visible
+    /* Only people are counted: nothing is sent until a real tap / click / key / scroll has happened (isTrusted: scripts cannot fake it)
+       AND the page has been open 5 s. Crawlers, link scanners and headless browsers never get there. ?notrack=1 on this page's
+       address switches counting off for your own browser (?notrack=0 switches it back on). */
+    try { const q = new URLSearchParams(location.search).get('notrack'); if (q === '1') localStorage.setItem('b303notrack', '1'); else if (q === '0') localStorage.removeItem('b303notrack'); } catch (e) {}
+    let mine = false; try { mine = !!localStorage.getItem('b303notrack'); } catch (e) {}
+    if (mine || navigator.webdriver || /bot|crawl|spider|slurp|headless|preview|scan|lighthouse|facebookexternalhit|curl|wget|python|node-fetch|go-http/i.test(navigator.userAgent || '')) return;
+    const t0 = Date.now(); let human = false, started = false, tmr = 0;
+    const begin = () => {
+      if (started || !human || Date.now() - t0 < 5000) return;
+      started = true; send('start');
+      setInterval(function () { if (!document.hidden) send('ping'); }, 30000);   // every 30 s while the tab is visible
+    };
+    ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (ev) {
+      addEventListener(ev, function (e) { if (e.isTrusted && !human) { human = true; tmr = setTimeout(begin, Math.max(0, 5000 - (Date.now() - t0)) + 50); } }, { passive: true, capture: true });
+    });
   })();
 </script>
 </body>
