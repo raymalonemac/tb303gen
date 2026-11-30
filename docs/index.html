@@ -737,12 +737,13 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
 
 <script>
 /* ===== Google Drive straight from the page (no Apps Script) =====
+   Scope: drive.file = each visitor signs in with their own Google account and the page only sees the TB303 Gen folder and files it created itself (no Google verification needed).
    Gives the app the same google.script.run calls it always used, answered by the Drive REST API with a
    Google Identity Services token. Needs B303_CFG.driveClientId; without it Drive features are simply unavailable. */
 (function () {
   const CFG = window.B303_CFG || {};
   if (!CFG.driveClientId) return;
-  const SCOPE = CFG.driveScope || 'https://www.googleapis.com/auth/drive';
+  const SCOPE = CFG.driveScope || 'https://www.googleapis.com/auth/drive.file';
   const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3', FLAG = 'b303drive';
   let tok = '', tokExp = 0, client = null; const waiters = [];
 
