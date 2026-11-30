@@ -14,7 +14,7 @@
 
 namespace tb
 {
-constexpr int    kStepsPerBar = 16, kMinBars = 4, kMaxBars = 64, kDefaultBars = 16;
+constexpr int    kStepsPerBar = 16, kMinBars = 1, kMaxBars = 64, kDefaultBars = 16;
 constexpr int    kMaxSteps = kStepsPerBar * kMaxBars;    // 1024
 constexpr int    kPhrases = kMaxBars / 4;                // one phrase per four bars
 constexpr double kStepBeats = 0.25;                      // one 16th
@@ -181,7 +181,7 @@ template <class Rng>
 SeededPattern seedFromPattern (const Pattern& pat, int root, const std::vector<int>& sc, Rng& rng)
 {
     const int srcLen = std::max (1, pat.len);
-    const int bars = std::clamp (((std::max (1, srcLen / kStepsPerBar) + 3) / 4) * 4, kMinBars, kMaxBars);
+    const int bars = std::clamp (std::max (1, (srcLen + kStepsPerBar - 1) / kStepsPerBar), kMinBars, kMaxBars);
     const int total = bars * kStepsPerBar;
     auto T = [&] (int k) -> const Step& { return pat.s[(size_t) (k % srcLen)]; };
 
@@ -228,7 +228,7 @@ SeededPattern seedFromPattern (const Pattern& pat, int root, const std::vector<i
     SeededPattern out;
     out.seed = makeSeed (rng);
     out.seed.noForce = 1;
-    for (int g = 0; g < bars / 4; ++g)
+    for (int g = 0; g < (bars + 3) / 4; ++g)
     {
         for (int i = 0; i < kStepsPerBar; ++i) out.seed.base[(size_t) g][(size_t) i] = rollFor (T (g * 4 * kStepsPerBar + i), i);
         out.seed.phraseRoll[(size_t) g] = rng.nextFloat() * 0.025f;

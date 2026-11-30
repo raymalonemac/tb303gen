@@ -427,7 +427,7 @@ private:
     NButton generateBtn { "GENERATE", ui::green, NButton::dice },
             previousBtn { "PREVIOUS", ui::cyan, NButton::prev },
             nextBtn     { "NEXT", ui::cyan, NButton::next },
-            runBtn      { "PREVIEW LOOP", ui::green, NButton::play },
+            runBtn      { "PLAY", ui::green, NButton::play },
             loadBtn     { "LOAD .MID", ui::cyan },
             downloadBtn { "DOWNLOAD .MID", ui::violet },
             folderBtn   { "SAVE TO FOLDER", ui::violet },
@@ -459,6 +459,7 @@ private:
     NButton styleBtn { "STYLE", ui::violet }, keysBtn { "KEYS", ui::green }, heartBtn { "PLAY SAVED LOOPS", ui::pink }, renBtn { "RENAME", ui::cyan }, driveBtn { "GOOGLE DRIVE", ui::green };
     std::vector<std::unique_ptr<NButton>> rootBtns, scaleBtns;          // ROOT / SCALE rows of the setup panel (the combos stay hidden for the host)
     juce::Rectangle<int> rowR2, styleDotR;
+    int lastDotState = -1;
     std::unique_ptr<juce::FileChooser> chooser;
 
     std::unique_ptr<ComboAtt>  rootAtt, scaleAtt, waveAtt;

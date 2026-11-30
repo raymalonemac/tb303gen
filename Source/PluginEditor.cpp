@@ -634,14 +634,16 @@ void TB303Editor::paintContent (juce::Graphics& g)
     panelCard (mixPanel, "MIXER", ui::cyan, ui::violet, false);
     panelCard (setupPanel, "SETUP", ui::silver, ui::silver, false);
 
-    if (proc.styleIsReady())
     {
+        // red = no style yet, green = usable (still refining from the folder), purple = every file read
+        const auto col = proc.styleIsFull()  ? juce::Colour (0xffa35cff)
+                       : proc.styleIsReady() ? juce::Colour (0xff35f2b4)
+                                             : juce::Colour (0xffff3b5c);
         const auto d = styleDotR.toFloat();
-        ui::glowRect (g, d, ui::green, 6.f, 1.f);
-        g.setColour (ui::green);
+        ui::glowRect (g, d, col, 6.f, 1.f);
+        g.setColour (col);
         g.fillEllipse (d);
     }
-    else { g.setColour (ui::muted.withAlpha (0.6f)); g.fillEllipse (styleDotR.toFloat()); }
 
     if (focus == fNone)
     {
@@ -727,6 +729,11 @@ void TB303Editor::timerCallback()
     }
     roll.repaint();
 
+    {   // style dot: red = none, green = usable, purple = whole folder read
+        const int dotState = proc.styleIsFull() ? 2 : proc.styleIsReady() ? 1 : 0;
+        if (dotState != lastDotState) { lastDotState = dotState; content.repaint (styleDotR.expanded (10)); }
+    }
+
     static int tick = 0;
     if ((++tick & 1) == 0)                                          // the rest animates at 30 fps
     {
@@ -751,7 +758,7 @@ void TB303Editor::timerCallback()
     }
 
     const bool running = runBtn.getToggleState();
-    const auto label = running ? juce::String ("STOP") : juce::String ("PREVIEW LOOP");
+    const auto label = running ? juce::String ("STOP") : juce::String ("PLAY");
     if (runBtn.getButtonText() != label)
     {
         runBtn.setButtonText (label);

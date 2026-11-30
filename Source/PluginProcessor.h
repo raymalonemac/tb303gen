@@ -77,6 +77,7 @@ public:
     bool styleLoaded() const { return styleHas; }
     bool styleIsOn() const { return styleOn && styleHas; }
     bool styleIsReady() const { return styleHas && styleReady; }
+    bool styleIsFull() const { return styleHas && styleFull; }     // every file of the folder has been read (dot purple)
     bool styleIsBusy() const { return styleBusy.load(); }
     juce::String styleBusyText() const;                  // "READING 12 / 40"
     juce::String styleSummary() const;
@@ -206,14 +207,14 @@ private:
     std::uint16_t keysIvMask() const;
 
     tb::Style style {};
-    bool styleHas = false, styleOn = false, styleReady = false, styleManual = false;
+    bool styleHas = false, styleOn = false, styleReady = false, styleManual = false, styleFull = false;
     std::atomic<bool> styleBusy { false };
     std::atomic<int> styleDone { 0 }, styleTotal { 0 };
     std::unique_ptr<juce::Thread> styleThread;
     Notice notice;
     juce::SpinLock noticeLock;
     void startAnalysis (juce::Array<juce::File> files, bool manual);
-    void finishAnalysis (const tb::StyleResult& res, bool manual);
+    void finishAnalysis (const tb::StyleResult& res, bool manual, bool full = true);
     void applyStyleFaders();
     void autoStyle();
     int pickScale (int scaleIdx, juce::Random& rng) const;

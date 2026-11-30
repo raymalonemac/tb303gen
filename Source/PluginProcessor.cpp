@@ -63,7 +63,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout TB303Processor::createLayout
     p.push_back (pct ("octave",    "Octave",    0.05f));
     p.push_back (pct ("variation", "Variation", 0.05f, 0.01f, 0.40f));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "bars", 1 }, "Bars",
-                    NormalisableRange<float> (4.f, 64.f, 4.f), 4.f,
+                    // only 1, 4, 8 or 16 bars: the fader steps through these four positions
+                    NormalisableRange<float> (1.f, 16.f,
+                        [] (float, float, float n) { static const float v[4] = { 1.f, 4.f, 8.f, 16.f }; return v[jlimit (0, 3, roundToInt (n * 3.f))]; },
+                        [] (float, float, float v) { static const float c[4] = { 1.f, 4.f, 8.f, 16.f }; int b = 0; for (int i = 1; i < 4; ++i) if (std::abs (v - c[i]) < std::abs (v - c[b])) b = i; return (float) b / 3.f; },
+                        [] (float, float, float v) { static const float c[4] = { 1.f, 4.f, 8.f, 16.f }; int b = 0; for (int i = 1; i < 4; ++i) if (std::abs (v - c[i]) < std::abs (v - c[b])) b = i; return c[b]; }),
+                    4.f,
                     AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)); })));
 
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "root", 1 },  "Root",  rootChoices(),  0));
@@ -983,7 +988,7 @@ void TB303Processor::setStateInformation (const void* data, int size)
             const auto k = juce::StringArray::fromTokens (vt.getProperty ("keys").toString(), ",", "");
             if (k.size() == 3) { keysOn = k[0].getIntValue() != 0; keysRoot = juce::jlimit (0, 11, k[1].getIntValue()); keysPcs = (std::uint16_t) juce::jlimit (0, 4095, k[2].getIntValue()); }
             tb::Style st;
-            if (tb::styleFromText (vt.getProperty ("style").toString().toStdString(), st)) { style = st; styleHas = true; styleReady = true; styleManual = true; }
+            if (tb::styleFromText (vt.getProperty ("style").toString().toStdString(), st)) { style = st; styleHas = true; styleReady = true; styleFull = true; styleManual = true; }
             styleOn = false;                                       // STYLE starts OFF each time a project opens
         }
 
@@ -1064,7 +1069,7 @@ void TB303Processor::setStyleOn (bool on)
 
 void TB303Processor::forgetStyle()
 {
-    styleHas = styleOn = styleReady = styleManual = false;
+    styleHas = styleOn = styleReady = styleManual = styleFull = false;
     style = {};
 }
 
@@ -1081,20 +1086,35 @@ namespace
 class StyleJob : public juce::Thread
 {
 public:
-    StyleJob (juce::Array<juce::File> f, std::atomic<int>& d, std::atomic<int>& t, std::function<void (tb::StyleResult)> done)
-        : juce::Thread ("style"), files (std::move (f)), doneN (d), total (t), onDone (std::move (done)) {}
+    // quiet = the background run at start-up: files are read in random order and a usable style is published after 25 files
+    // (then again at 50, 100, 200 ...) so the user can start generating while the rest of the folder is still being read
+    StyleJob (juce::Array<juce::File> f, std::atomic<int>& d, std::atomic<int>& t, std::function<void (tb::StyleResult)> done,
+              bool quietRun = false, std::function<void (tb::StyleResult)> part = nullptr)
+        : juce::Thread ("style"), files (std::move (f)), doneN (d), total (t), onDone (std::move (done)), quiet (quietRun), onPartial (std::move (part)) {}
     void run() override
     {
         std::vector<tb::Imported> all;
         int skipped = 0;
         total = files.size();
         doneN = 0;
+        if (quiet)
+        {
+            juce::Random rng;
+            for (int i = files.size() - 1; i > 0; --i) files.swap (i, rng.nextInt (i + 1));
+        }
+        int milestone = 25;
         for (auto& f : files)
         {
             if (threadShouldExit()) return;
             const auto m = tb::readMidiFile (f);
             if (m.ok) all.push_back (m.imp); else ++skipped;
             ++doneN;
+            if (quiet && onPartial && doneN >= milestone && doneN < files.size())
+            {
+                milestone *= 2;
+                auto part = tb::analyzeStyle (all, skipped);
+                if (! threadShouldExit()) onPartial (std::move (part));
+            }
         }
         auto res = tb::analyzeStyle (all, skipped);
         if (! threadShouldExit()) onDone (std::move (res));
@@ -1104,6 +1124,8 @@ private:
     std::atomic<int>& doneN;
     std::atomic<int>& total;
     std::function<void (tb::StyleResult)> onDone;
+    bool quiet = false;
+    std::function<void (tb::StyleResult)> onPartial;
 };
 
 void collectMidi (const juce::File& dir, juce::Array<juce::File>& out)
@@ -1122,15 +1144,24 @@ void TB303Processor::startAnalysis (juce::Array<juce::File> files, bool manual)
         juce::MessageManager::callAsync ([this, flag, manual, res]
         {
             if (! flag->load()) return;
-            finishAnalysis (res, manual);
+            finishAnalysis (res, manual, true);
+        });
+    },
+    ! manual,
+    [this, flag] (tb::StyleResult res)
+    {
+        juce::MessageManager::callAsync ([this, flag, res]
+        {
+            if (! flag->load()) return;
+            finishAnalysis (res, false, false);                    // 25 random files read: usable now, refined as the rest comes in
         });
     });
     styleThread->startThread();
 }
 
-void TB303Processor::finishAnalysis (const tb::StyleResult& res, bool manual)
+void TB303Processor::finishAnalysis (const tb::StyleResult& res, bool manual, bool full)
 {
-    styleBusy = false;
+    if (full) styleBusy = false;
     if (res.n == 0)
     {
         if (manual)
@@ -1141,10 +1172,11 @@ void TB303Processor::finishAnalysis (const tb::StyleResult& res, bool manual)
         }
         return;
     }
-    if (! manual && styleManual) { styleReady = styleHas; return; }      // a style you made or loaded is never replaced by the quiet one
+    if (! manual && styleManual) { styleReady = styleHas; styleFull = styleHas; return; }      // a style you made or loaded is never replaced by the quiet one
     style = res.style;
     styleHas = true;
     styleReady = true;
+    styleFull = full;
     styleManual = manual;
     if (manual)
     {
@@ -1182,7 +1214,7 @@ bool TB303Processor::loadStyleFrom (const juce::File& file)
 {
     tb::Style st;
     if (! tb::styleFromText (file.loadFileAsString().toStdString(), st)) return false;
-    style = st; styleHas = styleOn = styleReady = styleManual = true;
+    style = st; styleHas = styleOn = styleReady = styleManual = styleFull = true;
     applyStyleFaders();
     return true;
 }
