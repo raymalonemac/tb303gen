@@ -1,6 +1,19 @@
 // Cloudflare Worker: BASSLINER303 visit tracker (stores one row per visit in a D1 database).
 // The page POSTs { id, t: 'start' | 'ping' } as text (no preflight needed). The country comes from Cloudflare itself.
 // GET /stats?key=YOUR_STATS_KEY returns the numbers as JSON.
+// GET /export returns the visit list as CSV for docs/stats.html (id,start,secs,country,region,city,lat,lon). It holds nothing identifying:
+// no cookie, no address; city / region / rounded coordinates are the approximate ones Cloudflare resolves at its edge.
+// The extra columns are added to the table automatically the first time this version runs, so no SQL is needed.
+
+let colsReady = false;
+async function ensureCols(env) {
+  if (colsReady) return;
+  for (const c of ['region TEXT', 'city TEXT', 'lat REAL', 'lon REAL'])
+    try { await env.DB.prepare('ALTER TABLE visits ADD COLUMN ' + c).run(); } catch (e) { /* already there */ }
+  colsReady = true;
+}
+const clean = v => String(v || '').replace(/["',\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+const round2 = v => { const x = Number(v); return isFinite(x) && v !== '' && v != null ? Math.round(x * 100) / 100 : null; };
 
 export default {
   async fetch(request, env) {
@@ -16,11 +29,24 @@ export default {
       const id = String(b.id || '').slice(0, 64);
       if (!/^[\w-]{8,64}$/.test(id)) return new Response('bad id', { status: 400, headers: cors });
       const now = Date.now(), country = (request.cf && request.cf.country) || '';
-      if (b.t === 'start')
-        await env.DB.prepare('INSERT OR IGNORE INTO visits (id, start, last, country) VALUES (?1, ?2, ?2, ?3)').bind(id, now, country).run();
+      if (b.t === 'start') {
+        await ensureCols(env);
+        const cf = request.cf || {};
+        await env.DB.prepare('INSERT OR IGNORE INTO visits (id, start, last, country, region, city, lat, lon) VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7)')
+          .bind(id, now, country, clean(cf.region), clean(cf.city), round2(cf.latitude), round2(cf.longitude)).run();
+      }
       else if (b.t === 'ping')
         await env.DB.prepare('UPDATE visits SET last = ?2 WHERE id = ?1').bind(id, now).run();
       return new Response(null, { status: 204, headers: cors });
+    }
+
+    if (request.method === 'GET' && url.pathname === '/export') {
+      await ensureCols(env);
+      const rows = (await env.DB.prepare('SELECT id, start, last, country, region, city, lat, lon FROM visits ORDER BY start DESC LIMIT 5000').all()).results.reverse();
+      const out = rows.map(r => [r.id, new Date(r.start).toISOString(), Math.max(0, Math.round((r.last - r.start) / 1000)), r.country || '', r.region || '', r.city || '',
+        r.lat == null ? '' : r.lat, r.lon == null ? '' : r.lon].join(','));
+      return new Response('id,start,secs,country,region,city,lat,lon\n' + out.join('\n') + (out.length ? '\n' : ''),
+        { headers: { ...cors, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
     if (request.method === 'GET' && url.pathname === '/stats') {

@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BASSLINER303 · Usage</title>
+  <link rel="stylesheet" href="fonts/inter.css">
+  <link rel="stylesheet" href="vendor/jsvectormap.min.css">
+  <script src="vendor/jsvectormap.min.js"></script>
+  <script src="vendor/world.js"></script>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --text: #0f1222;
+      --muted: #6b7186;
+      --line: #eceef4;
+      --accent: #5b5bf6;
+      --accent-2: #a855f7;
+      --shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 40px 16px 56px;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #e9e8ff 0%, transparent 60%),
+        radial-gradient(900px 400px at 100% 0%, #f3e8ff 0%, transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+
+    header { display: flex; align-items: flex-end; justify-content: space-between;
+             gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+    h1 { font-size: 32px; font-weight: 700; letter-spacing: -.03em; margin: 0; }
+    h1 span {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e;
+           box-shadow: 0 0 0 0 rgba(34,197,94,.5); animation: pulse 2s infinite; }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(34,197,94,.45); }
+      70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); }
+      100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+    }
+
+    .grid {
+      display: grid; gap: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      margin-bottom: 32px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow);
+      transition: transform .2s ease, box-shadow .2s ease;
+    }
+    .card:hover { transform: translateY(-2px);
+                  box-shadow: 0 2px 4px rgba(16,24,40,.05), 0 14px 32px rgba(16,24,40,.09); }
+    .card.hero {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none; color: #fff;
+    }
+    .card.hero .label { color: rgba(255,255,255,.8); }
+    .card.hero .value { color: #fff; }
+    .label { color: var(--muted); font-size: 13px; font-weight: 500; }
+    .value { font-size: 34px; font-weight: 700; letter-spacing: -.03em;
+             margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+    .panel { background: var(--surface); border: 1px solid var(--line);
+             border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center;
+                  padding: 18px 20px; border-bottom: 1px solid var(--line); }
+    h2 { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+    .count { color: var(--muted); font-size: 13px; }
+
+    .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+           padding: 14px 20px; border-bottom: 1px solid var(--line); }
+    .row:last-child { border-bottom: none; }
+    .row:hover { background: #fafaff; }
+    .when { font-weight: 500; }
+    .ago { color: var(--muted); font-size: 13px; }
+    .dur { display: flex; align-items: center; gap: 10px; }
+    .bar { width: 90px; height: 6px; border-radius: 99px; background: #eef0f6; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 99px;
+             background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .dur b { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; }
+
+    .panel + .panel { margin-top: 18px; }
+
+    #map { height: clamp(220px, 48vw, 420px); margin: 10px 12px 14px; }
+
+    .head-right { display: flex; align-items: center; gap: 12px; }
+    .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 34px; height: 34px; border-radius: 10px; cursor: pointer;
+      background: var(--surface); border: 1px solid var(--line); color: var(--text);
+      transition: background .15s ease, transform .15s ease;
+    }
+    .icon-btn:hover { background: #f2f2ff; }
+    .icon-btn:active { transform: scale(.94); }
+    .icon-btn svg { width: 16px; height: 16px; }
+
+    .panel.fs {
+      position: fixed; inset: 0; z-index: 1000; margin: 0 !important;
+      border-radius: 0; border: none; display: flex; flex-direction: column;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #e9e8ff 0%, transparent 60%),
+        radial-gradient(900px 400px at 100% 0%, #f3e8ff 0%, transparent 55%),
+        var(--bg);
+    }
+    .panel.fs .panel-head { background: rgba(255,255,255,.7); backdrop-filter: blur(10px);
+                            -webkit-backdrop-filter: blur(10px); }
+    .panel.fs #map { flex: 1; height: auto; margin: 16px; }
+    body.locked { overflow: hidden; }
+
+    /* Full screen: centre titles so iOS's close (X) button in the top-left never covers them */
+    .panel.fs .panel-head {
+      position: relative; justify-content: center;
+      padding-top: calc(18px + env(safe-area-inset-top));
+    }
+    .panel.fs .panel-head .head-right {
+      position: absolute; right: calc(20px + env(safe-area-inset-right));
+      bottom: 12px;
+    }
+    body.app-fs { padding-top: calc(40px + env(safe-area-inset-top)); }
+    body.app-fs header { flex-direction: column; align-items: center; text-align: center; }
+    #appFsBtn[hidden] { display: none; }
+    .jvm-tooltip {
+      background: var(--text) !important; color: #fff !important;
+      font-family: Inter, -apple-system, sans-serif !important; font-size: 13px !important;
+      padding: 6px 10px !important; border-radius: 8px !important;
+      box-shadow: 0 8px 24px rgba(16,24,40,.18) !important;
+    }
+    .when-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .flag { font-size: 22px; line-height: 1; width: 28px; text-align: center; flex: none; }
+
+    .clist { padding: 8px 20px 14px; }
+    .crow { display: grid; grid-template-columns: 28px 1fr auto; align-items: center;
+            gap: 12px; padding: 8px 0; }
+    .cname { font-weight: 500; margin-bottom: 6px; }
+    .cbar { height: 6px; border-radius: 99px; background: #eef0f6; overflow: hidden; }
+    .cbar i { display: block; height: 100%; border-radius: 99px;
+              background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .cnum { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
+
+    .empty { padding: 32px 20px; text-align: center; color: var(--muted); }
+    .err { color: #dc2626; margin-top: 14px; font-size: 14px; }
+    .note { color: var(--muted); font-size: 13px; margin-top: 18px; text-align: center; }
+    .note a { color: var(--accent); }
+
+    .skeleton { color: transparent !important; background: linear-gradient(90deg,#eef0f6,#f7f8fb,#eef0f6);
+                background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 8px; }
+    .card.hero .skeleton { background: rgba(255,255,255,.25); }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    @media (max-width: 480px) {
+      h1 { font-size: 26px; }
+      .value { font-size: 28px; }
+      .bar { width: 56px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>BASSLINER303 <span>Usage</span></h1>
+      <div class="head-right">
+        <div class="pill"><span class="dot"></span><span id="updated">Loading…</span></div>
+        <button class="icon-btn" id="appFsBtn" type="button" aria-label="Full screen dashboard" title="Full screen dashboard"></button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card hero"><div class="label">Total visits</div><div class="value skeleton" id="totalVisits">000</div></div>
+      <div class="card"><div class="label">Today</div><div class="value skeleton" id="todayVisits">00</div></div>
+      <div class="card"><div class="label">Avg session</div><div class="value skeleton" id="avgSecs">0 min</div></div>
+      <div class="card"><div class="label">Total time</div><div class="value skeleton" id="totalSecs">0 h</div></div>
+      <div class="card"><div class="label">Countries</div><div class="value skeleton" id="countryCount">00</div></div>
+    </div>
+
+    <div class="panel" id="mapPanel">
+      <div class="panel-head">
+        <h2>Around the world</h2>
+        <div class="head-right">
+          <span class="count" id="mapCount"></span>
+          <button class="icon-btn" id="fsBtn" type="button" aria-label="Full screen" title="Full screen"></button>
+        </div>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Top countries</h2></div>
+      <div id="countries"><div class="empty">Loading…</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Top cities</h2><span class="count" id="cityCount"></span></div>
+      <div id="cities"><div class="empty">Loading…</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Recent visits</h2><span class="count" id="count"></span></div>
+      <div id="recent"><div class="empty">Loading…</div></div>
+    </div>
+    <div class="err" id="err"></div>
+    <div class="note" id="note"></div>
+  </div>
+
+<script>
+  /* Reads the visit list from the BASSLINER303 tracker (Cloudflare Worker, GET /export). Columns: id,start,secs,country,region,city,lat,lon
+     - start:   ISO 8601 timestamp of the visit
+     - secs:    how long the visit lasted, in seconds
+     - country: ISO 3166-1 alpha-2 code, or blank if unknown
+     Everything on this page is derived from that list in the browser. Nothing identifying is stored:
+     no cookie, no address; the city is the approximate one Cloudflare resolves at its edge. */
+  const DATA_URL = 'https://still-mode-b702.iraymalone.workers.dev/export';
+  const RECENT_LIMIT = 20;
+
+  const $ = id => document.getElementById(id);
+
+  const fmt = s =>
+    s >= 3600 ? (s / 3600).toFixed(1) + ' h' :
+    s >= 60   ? Math.round(s / 60) + ' min' :
+                Math.round(s) + ' s';
+
+  const fmtDate = iso => new Date(iso).toLocaleString([], {
+    weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+
+  const ago = iso => {
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    const h = Math.round(m / 60);
+    if (h < 24) return h + ' h ago';
+    return Math.round(h / 24) + ' d ago';
+  };
+
+  let regionNames = null;
+  try { regionNames = new Intl.DisplayNames([navigator.language || 'en'], { type: 'region' }); } catch (e) {}
+
+  const flag = cc => /^[A-Z]{2}$/.test(cc)
+    ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0)))
+    : '🌐';
+  const cname = cc => {
+    if (!/^[A-Z]{2}$/.test(cc)) return 'Unknown';
+    try { return (regionNames && regionNames.of(cc)) || cc; } catch (e) { return cc; }
+  };
+
+  /* ── csv ───────────────────────────────────────────────── */
+  function parseCsv(text) {
+    const rows = [];
+    let row = [], field = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else field += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(field); field = '';
+        if (row.length > 1 || row[0] !== '') rows.push(row);
+        row = [];
+      } else field += c;
+    }
+    row.push(field);
+    if (row.length > 1 || row[0] !== '') rows.push(row);
+    return rows;
+  }
+
+  // blank means "not recorded", which Number() would otherwise read as zero
+  const num = v => {
+    const t = String(v == null ? '' : v).trim();
+    if (t === '') return NaN;
+    const x = Number(t);
+    return isFinite(x) ? x : NaN;
+  };
+
+  function toVisits(text) {
+    const rows = parseCsv(text);
+    if (!rows.length) return [];
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    const iStart = head.indexOf('start'), iSecs = head.indexOf('secs'), iCountry = head.indexOf('country');
+    const iRegion = head.indexOf('region'), iCity = head.indexOf('city');
+    const iLat = head.indexOf('lat'), iLon = head.indexOf('lon');
+    if (iStart < 0) throw new Error('the visit list needs a "start" column');
+    return rows.slice(1).map(r => {
+      const start = (r[iStart] || '').trim();
+      const d = new Date(start);
+      if (!start || isNaN(d.getTime())) return null;
+      const secs = iSecs >= 0 ? Number(r[iSecs]) : 0;
+      return {
+        start: d.toISOString(),
+        secs: isFinite(secs) && secs > 0 ? secs : 0,
+        country: iCountry >= 0 ? (r[iCountry] || '').trim().toUpperCase() : '',
+        region: iRegion >= 0 ? (r[iRegion] || '').trim() : '',
+        city: iCity >= 0 ? (r[iCity] || '').trim() : '',
+        lat: num(iLat >= 0 ? r[iLat] : ''),
+        lon: num(iLon >= 0 ? r[iLon] : '')
+      };
+    }).filter(Boolean);
+  }
+
+  function summarise(visits) {
+    const byCountry = {}, byCity = {};
+    let totalSecs = 0, today = 0;
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    visits.forEach(v => {
+      totalSecs += v.secs;
+      if (new Date(v.start) >= midnight) today++;
+      const cc = /^[A-Z]{2}$/.test(v.country) ? v.country : '';
+      if (cc) byCountry[cc] = (byCountry[cc] || 0) + 1;
+      if (v.city) {
+        const k = v.city + '\u0000' + (v.region || '') + '\u0000' + cc;
+        if (!byCity[k]) byCity[k] = { visits: 0, lat: NaN, lon: NaN };
+        byCity[k].visits++;
+        const usable = isFinite(v.lat) && isFinite(v.lon) && !(v.lat === 0 && v.lon === 0);
+        if (usable && !isFinite(byCity[k].lat)) { byCity[k].lat = v.lat; byCity[k].lon = v.lon; }
+      }
+    });
+    const countries = Object.keys(byCountry)
+      .map(c => ({ country: c, visits: byCountry[c] }))
+      .sort((a, b) => b.visits - a.visits);
+    return {
+      totalVisits: visits.length,
+      todayVisits: today,
+      avgSecs: visits.length ? totalSecs / visits.length : 0,
+      totalSecs: totalSecs,
+      countryCount: countries.length,
+      mapCountries: byCountry,
+      countries: countries,
+      cities: Object.keys(byCity).map(k => {
+        const p = k.split('\u0000');
+        return { city: p[0], region: p[1], country: p[2], visits: byCity[k].visits,
+                 lat: byCity[k].lat, lon: byCity[k].lon };
+      }).sort((a, b) => b.visits - a.visits),
+      recent: visits.slice().sort((a, b) => new Date(b.start) - new Date(a.start)).slice(0, RECENT_LIMIT)
+    };
+  }
+
+  /* ── World map ─────────────────────────────────────────── */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  let map = null, mapData = {}, cityData = [];
+
+  // The country's own flag, drawn from its emoji and trimmed to the flag itself, cached as an
+  // image. This is the real flag artwork rather than an approximation of its colours. Where
+  // emoji do not render as flags this returns null and the country keeps the plain tint.
+  const flagImg = {};
+  function flagImage(cc) {
+    if (cc in flagImg) return flagImg[cc];
+    let url = null;
+    try {
+      const S = 320;
+      const c = document.createElement('canvas');
+      c.width = Math.round(S * 1.6);
+      c.height = S;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.font = Math.round(S * 0.92) + 'px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
+      x.textBaseline = 'middle';
+      x.textAlign = 'center';
+      x.fillText(flag(cc), c.width / 2, c.height / 2);
+
+      // trim to the opaque area, so the flag fills the country instead of floating in padding
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1, opaque = 0;
+      for (let py = 0; py < c.height; py++) {
+        for (let px = 0; px < c.width; px++) {
+          if (d[(py * c.width + px) * 4 + 3] < 200) continue;
+          opaque++;
+          if (px < x0) x0 = px;
+          if (px > x1) x1 = px;
+          if (py < y0) y0 = py;
+          if (py > y1) y1 = py;
+        }
+      }
+      if (opaque > 500 && x1 > x0 && y1 > y0) {
+        const t = document.createElement('canvas');
+        t.width = x1 - x0 + 1;
+        t.height = y1 - y0 + 1;
+        t.getContext('2d').drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
+        url = t.toDataURL('image/png');
+      }
+    } catch (e) {}
+    flagImg[cc] = url;
+    return url;
+  }
+
+  // The flag reads clearly at pin size, so it goes on the marker as a round badge rather
+  // than being stretched over a country's outline, which only ever looked smeared.
+  function flagBadge(svg, code) {
+    const id = 'badge-' + code;
+    if (svg.querySelector('#' + id)) return 'url(#' + id + ')';
+    const url = flagImage(code);
+    if (!url) return null;
+    let defs = svg.querySelector('defs');
+    if (!defs) { defs = document.createElementNS(SVGNS, 'defs'); svg.insertBefore(defs, svg.firstChild); }
+    const pat = document.createElementNS(SVGNS, 'pattern');
+    pat.setAttribute('id', id);
+    pat.setAttribute('patternContentUnits', 'objectBoundingBox');
+    pat.setAttribute('width', '1');
+    pat.setAttribute('height', '1');
+    const img = document.createElementNS(SVGNS, 'image');
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', url);
+    img.setAttribute('href', url);
+    img.setAttribute('x', 0); img.setAttribute('y', 0);
+    img.setAttribute('width', 1); img.setAttribute('height', 1);
+    img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    pat.appendChild(img);
+    defs.appendChild(pat);
+    return 'url(#' + id + ')';
+  }
+
+  // The flag's strongest colours, read from its emoji once and cached.
+  const flagPaint = {};
+  function flagColors(cc) {
+    if (cc in flagPaint) return flagPaint[cc];
+    let res = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.font = '34px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
+      x.textBaseline = 'top';
+      x.fillText(flag(cc), 2, 2);
+      const d = x.getImageData(0, 0, 40, 40).data;
+      const tally = {};
+      let opaque = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;
+        opaque++;
+        const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+        tally[k] = (tally[k] || 0) + 1;
+      }
+      if (opaque > 200) {
+        let top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).slice(0, 4).map(k => {
+          k = +k;
+          const ch = v => v * 17;
+          const rgb = [ch((k >> 8) & 15), ch((k >> 4) & 15), ch(k & 15)];
+          return { rgb, lum: (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 };
+        });
+        // the map is light, so a white-dominated flag would wash to nothing
+        const vivid = top.filter(c => c.lum < 0.86);
+        if (vivid.length) top = vivid;
+        if (top.length) res = top.slice(0, 3).map(c => 'rgb(' + c.rgb.join(',') + ')');
+      }
+    } catch (e) {}
+    flagPaint[cc] = res;
+    return res;
+  }
+
+  // A quiet wash in the flag's strongest colour: enough to show where people are without
+  // competing with the pins.
+  const tintCache = {};
+  function countryTint(cc) {
+    if (cc in tintCache) return tintCache[cc];
+    let out = null;
+    const cols = flagColors(cc);
+    if (cols && cols.length) {
+      const m = cols[0].match(/(\d+),\s*(\d+),\s*(\d+)/);
+      if (m) out = [+m[1], +m[2], +m[3]];
+    }
+    tintCache[cc] = out;
+    return out;
+  }
+
+  function ensureMap() {
+    if (map) return map;
+    if (!window.jsVectorMap) return null;
+    try {
+      map = new jsVectorMap({
+        selector: '#map',
+        map: 'world',
+        backgroundColor: 'transparent',
+        zoomButtons: false,
+        zoomOnScroll: false,
+        regionsSelectable: false,
+        regionStyle: {
+          initial: { fill: '#e8eaf2', stroke: '#ffffff', strokeWidth: 0.6, fillOpacity: 1 },
+          hover: { fillOpacity: 0.85, cursor: 'default' }
+        },
+        markerStyle: {
+          initial: { fill: '#5b5bf6', stroke: '#ffffff', strokeWidth: 2.5, r: 7 },
+          hover: { stroke: '#5b5bf6', strokeWidth: 3, cursor: 'pointer' }
+        },
+        onRegionTooltipShow(event, tooltip, code) {
+          const n = mapData[code] || 0;
+          tooltip.text(flag(code) + ' ' + cname(code) +
+            (n ? ' · ' + n + ' visit' + (n === 1 ? '' : 's') : ''));
+        },
+        onMarkerTooltipShow(event, tooltip, index) {
+          const c = cityData[index];
+          if (!c) return;
+          tooltip.text(flag(c.country) + ' ' + c.city + (c.region ? ', ' + c.region : '') +
+            ' · ' + c.visits + ' visit' + (c.visits === 1 ? '' : 's'));
+        }
+      });
+    } catch (e) { map = null; }
+    return map;
+  }
+
+  function tintCountries(counts) {
+    const root = $('map');
+    const codes = Object.keys(counts);
+    const max = Math.max(1, ...codes.map(c => counts[c]));
+    root.querySelectorAll('path[data-code]').forEach(p => {
+      p.style.fill = ''; p.style.fillOpacity = ''; p.style.stroke = '';
+    });
+    codes.forEach(code => {
+      const path = root.querySelector('path[data-code="' + code + '"]');
+      if (!path) return;
+      const t = 0.35 + 0.65 * Math.sqrt(counts[code] / max);
+      const rgb = countryTint(code);
+      // wash the flag colour well back towards the map's own grey
+      path.style.fill = rgb
+        ? 'rgb(' + rgb.map(v => Math.round(v + (232 - v) * (1 - 0.42 * t))).join(',') + ')'
+        : mix('#d6d5ff', '#8b8bf9', t);
+      path.style.stroke = '#ffffff';
+    });
+  }
+
+  function placeCities(cities) {
+    if (!map) return;
+    cityData = cities.filter(c => isFinite(c.lat) && isFinite(c.lon));
+    try { map.removeMarkers(); } catch (e) {}
+    if (!cityData.length) return;
+    try {
+      map.addMarkers(cityData.map(c => ({ name: c.city, coords: [c.lat, c.lon] })));
+    } catch (e) {}
+    // swap each plain dot for the city's flag, and size it by how busy the city is
+    const root = $('map');
+    const svg = root.querySelector('svg');
+    if (!svg) return;
+    const max = Math.max(1, ...cityData.map(c => c.visits));
+    root.querySelectorAll('.jvm-marker').forEach((el, i) => {
+      const c = cityData[i];
+      if (!c) return;
+      const fill = flagBadge(svg, c.country);
+      el.setAttribute('r', (6 + 4 * Math.sqrt(c.visits / max)).toFixed(1));
+      if (fill) {
+        el.style.fill = fill;
+        el.style.stroke = '#ffffff';
+        el.style.strokeWidth = '2.5';
+      }
+    });
+  }
+
+  const mix = (a, b, t) => {
+    const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+    const A = h(a), B = h(b);
+    return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')';
+  };
+
+  function renderMap(counts, cities) {
+    mapData = counts || {};
+    const n = Object.keys(mapData).length;
+    $('mapCount').textContent = n ? n + (n === 1 ? ' country' : ' countries') : '';
+    if (ensureMap()) {
+      requestAnimationFrame(() => { tintCountries(mapData); placeCities(cities || []); });
+    } else {
+      $('map').innerHTML = '<div class="empty">Map couldn\u2019t load</div>';
+    }
+  }
+
+  /* ── Full screen ───────────────────────────────────────── */
+  const ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  const ICON_CLOSE  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
+
+  const root = document.documentElement;
+  const isFs = () => $('mapPanel').classList.contains('fs');
+  const nativeFsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const canNativeFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+
+  function quiet(fn, ctx) {
+    try { const p = fn && fn.call(ctx); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
+  const enterNative = el => quiet(el.requestFullscreen || el.webkitRequestFullscreen, el);
+  const exitNative = () => { if (nativeFsEl()) quiet(document.exitFullscreen || document.webkitExitFullscreen, document); };
+
+  function setBtn(btn, on, label) {
+    btn.innerHTML = on ? ICON_CLOSE : ICON_EXPAND;
+    btn.title = on ? 'Exit full screen' : label;
+    btn.setAttribute('aria-label', btn.title);
+  }
+
+  function resizeMap() {
+    setTimeout(() => {
+      try { if (map && map.updateSize) map.updateSize(); } catch (e) {}
+      window.dispatchEvent(new Event('resize'));
+    }, 80);
+  }
+
+  function setFs(on) {
+    $('mapPanel').classList.toggle('fs', on);
+    document.body.classList.toggle('locked', on);
+    setBtn($('fsBtn'), on, 'Full screen map');
+    resizeMap();
+  }
+
+  function syncAppFs() {
+    const on = nativeFsEl() === root;
+    document.body.classList.toggle('app-fs', on);
+    setBtn($('appFsBtn'), on, 'Full screen dashboard');
+    resizeMap();
+  }
+
+  setBtn($('fsBtn'), false, 'Full screen map');
+  setBtn($('appFsBtn'), false, 'Full screen dashboard');
+  if (!canNativeFs) $('appFsBtn').hidden = true; // e.g. iPhone Safari: no page full screen
+
+  $('fsBtn').addEventListener('click', () => {
+    if (!isFs()) {
+      setFs(true);
+      if (!nativeFsEl()) enterNative($('mapPanel'));
+    } else {
+      setFs(false);
+      if (nativeFsEl() === $('mapPanel')) exitNative();
+    }
+  });
+
+  $('appFsBtn').addEventListener('click', () => {
+    if (nativeFsEl() === root) exitNative();
+    else {
+      if (isFs()) setFs(false);
+      if (nativeFsEl()) exitNative();
+      enterNative(root);
+    }
+  });
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isFs()) setFs(false); });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev =>
+    document.addEventListener(ev, () => {
+      if (!nativeFsEl() && isFs()) setFs(false);
+      syncAppFs();
+    }));
+
+  /* ── render ────────────────────────────────────────────── */
+  function render(d) {
+    $('err').textContent = '';
+    renderMap(d.mapCountries, d.cities);
+    [['totalVisits', d.totalVisits], ['todayVisits', d.todayVisits],
+     ['avgSecs', fmt(d.avgSecs)], ['totalSecs', fmt(d.totalSecs)],
+     ['countryCount', d.countryCount]]
+      .forEach(([id, v]) => { $(id).textContent = v; $(id).classList.remove('skeleton'); });
+
+    const cmax = Math.max(1, ...d.countries.map(c => c.visits));
+    $('countries').innerHTML = d.countries.length
+      ? '<div class="clist">' + d.countries.map(c => `
+          <div class="crow">
+            <div class="flag">${flag(c.country)}</div>
+            <div>
+              <div class="cname">${cname(c.country)}</div>
+              <div class="cbar"><i style="width:${Math.max(4, c.visits / cmax * 100)}%"></i></div>
+            </div>
+            <div class="cnum">${c.visits}</div>
+          </div>`).join('') + '</div>'
+      : '<div class="empty">No visits yet</div>';
+
+    const citymax = Math.max(1, ...d.cities.map(c => c.visits));
+    $('cityCount').textContent = d.cities.length ? d.cities.length + (d.cities.length === 1 ? ' city' : ' cities') : '';
+    $('cities').innerHTML = d.cities.length
+      ? '<div class="clist">' + d.cities.map(c => `
+          <div class="crow">
+            <div class="flag">${flag(c.country)}</div>
+            <div>
+              <div class="cname">${c.city}${c.region ? ' · ' + c.region : ''}</div>
+              <div class="cbar"><i style="width:${Math.max(4, c.visits / citymax * 100)}%"></i></div>
+            </div>
+            <div class="cnum">${c.visits}</div>
+          </div>`).join('') + '</div>'
+      : '<div class="empty">No city data yet</div>';
+
+    const max = Math.max(1, ...d.recent.map(v => v.secs));
+    $('count').textContent = d.recent.length ? 'Last ' + d.recent.length : '';
+    $('recent').innerHTML = d.recent.length
+      ? d.recent.map(v => `
+          <div class="row">
+            <div class="when-wrap">
+              <div class="flag">${flag(v.country)}</div>
+              <div><div class="when">${fmtDate(v.start)}</div>
+                   <div class="ago">${v.city ? v.city + ', ' : ''}${cname(v.country)} · ${ago(v.start)}</div></div>
+            </div>
+            <div class="dur">
+              <div class="bar"><i style="width:${Math.max(4, v.secs / max * 100)}%"></i></div>
+              <b>${fmt(v.secs)}</b>
+            </div>
+          </div>`).join('')
+      : '<div class="empty">No visits yet</div>';
+  }
+
+  function load() {
+    fetch(DATA_URL, { cache: 'no-store' })
+      .then(r => {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(DATA_URL + ' returned ' + r.status);
+        return r.text();
+      })
+      .then(text => {
+        const visits = text == null ? [] : toVisits(text);
+        render(summarise(visits));
+        $('updated').textContent = visits.length
+          ? 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : 'No data';
+        $('note').textContent = visits.length
+          ? ''
+          : 'No visits recorded yet. They appear here as soon as someone opens BASSLINER303.';
+      })
+      .catch(e => {
+        $('err').textContent = location.protocol === 'file:'
+          ? 'Open this page over http:// - a file:// page is not allowed to read the visit list.'
+          : 'Error: ' + e.message;
+        $('updated').textContent = 'Failed';
+        render(summarise([]));
+      });
+  }
+
+  load();
+
+  // Re-read the visit list every minute while the tab is on screen (also keeps the "x min ago" labels honest).
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
