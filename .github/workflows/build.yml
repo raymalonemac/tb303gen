@@ -3,6 +3,7 @@ on:
   push:
     paths-ignore:
       - 'docs/**'      # the web page lives in docs/ and does not need a plugin build
+      - 'worker/**'
   workflow_dispatch:
 
 jobs:
