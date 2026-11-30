@@ -524,17 +524,18 @@ const DEVICES = {
            clear:'clearFirst', clearBtn:'PATTERN CLEAR', selFn:false, timeAuto:false },
   re303: { fam:'orig', name:'Din Sync RE-303 / Pixie', sub:'303-style kits · original workflow', color:'#d7d9de', next:'TAP', run:'RUN/STOP',
            clear:'clearFirst', clearBtn:'CLEAR', selFn:false, timeAuto:false },
-  tt303: { fam:'orig', name:'Cyclone TT-303 Bass Bot', sub:'Mk1 · Mk2 · Mk3', color:'#2b2d33', next:'WRITE/NEXT', run:'RUN/STOP',
-           clear:'clearFirst', clearBtn:'CLEAR', selFn:false, timeAuto:false },
+  tt303: { fam:'tt', name:'Cyclone TT-303 Bass Bot', sub:'Mk1 · Mk2 · Mk3 · step-edit workflow', color:'#2b2d33', next:'WRITE/NEXT', run:'RUN/STOP' },
   x0x:   { fam:'x0x',  name:'x0xb0x', sub:'x0xb0x · SE BassLine · x0x clones', color:'#7a4dff' },
   gen:   { fam:'gen',  name:'Any other sequencer', sub:'Roland TB-3 · plugins · DAW piano roll', color:'#00a7c7' }
 };
 Object.keys(DEVICES).forEach(k => DEVICES[k].id = k);
-const FAM_LABEL ={ orig:'Pitch + Time mode', x0x:'Step by step', gen:'Step grid' };
+const FAM_LABEL = { orig:'Pitch + Time mode', tt:'Step edit', x0x:'Step by step', gen:'Step grid' };
+const TT_MODE_POS = ['PATTERN PLAY','PATTERN WRITE','TRACK PLAY','TRACK WRITE'];
 const MODE_POS = ['TRACK WRITE','TRACK PLAY','PATTERN PLAY','PATTERN WRITE'];
 
 function startOptions(dev) {
   if (dev.fam === 'orig') return ROMAN.map((r, i) => ({ v: i * 16, l: 'Group ' + r }));
+  if (dev.fam === 'tt') return Array.from({ length: 7 }, (_, i) => ({ v: i * 16, l: 'Group ' + (i + 1) }));
   if (dev.fam === 'x0x') return Array.from({ length: 16 }, (_, i) => ({ v: i * 8, l: 'Bank ' + (i + 1) }));
   return [{ v: 0, l: 'Pattern 1' }];
 }
@@ -542,6 +543,10 @@ function slotFor(dev, idx) {
   if (dev.fam === 'orig') {
     const g = Math.floor(idx / 16), sec = (idx % 16) < 8 ? 'A' : 'B', num = (idx % 8) + 1;
     return { g: ROMAN[g % 4], sec, num, ovf: g > 3, label: `${ROMAN[g % 4]} · ${num}${sec}` };
+  }
+  if (dev.fam === 'tt') {
+    const g = Math.floor(idx / 16), sec = (idx % 16) < 8 ? 'A' : 'B', num = (idx % 8) + 1;
+    return { g: (g % 7) + 1, sec, num, ovf: g > 6, label: `${(g % 7) + 1} · ${num}${sec}` };
   }
   if (dev.fam === 'x0x') {
     const bank = Math.floor(idx / 8) + 1, loc = (idx % 8) + 1;
@@ -853,6 +858,74 @@ function x0xPages(u, dev, bar) {
   return P;
 }
 
+/* ---- Cyclone TT-303 Bass Bot: per-step editing in PITCH MODE (manual v2.0) ---- */
+function ttLeds(e) {
+  // DUAS LED target state for a note step
+  return capsHtml([
+    { l: '▼ DOWN', mode: e.oct === 'D' ? 'press' : 'ghost', sub: e.oct === 'D' ? 'ON' : 'off' },
+    { l: '▲ UP', mode: e.oct === 'U' ? 'press' : 'ghost', sub: e.oct === 'U' ? 'ON' : 'off' },
+    { l: 'ACCENT', mode: e.acc ? 'press' : 'ghost', sub: e.acc ? 'ON' : 'off' },
+    { l: 'SLIDE', mode: e.sld ? 'press' : 'ghost', sub: e.sld ? 'ON' : 'off' }]);
+}
+function ttPages(u, dev, bar) {
+  const S = u.slot, P = [], K = (...x) => [`Bar ${bar}`, `Pattern ${S.label}`, ...x];
+  P.push({ kick: K('Setup'), title: 'Turn <b>MODE</b> to <mark>PATTERN WRITE</mark>', sub: 'Stop the sequencer before editing.', dia: knobSvg('MODE', TT_MODE_POS, 'PATTERN WRITE') });
+  P.push({ kick: K('Setup'), title: `Turn <b>TRACK / PRESET</b> to <mark>${S.g}</mark>`, sub: 'This picks the pattern group.', dia: knobSvg('TRACK / PRESET', ['1', '2', '3', '4', '5', '6', '7'], String(S.g)) });
+  P.push({ kick: K('Setup'), title: `Select pattern <mark>${S.num}${S.sec}</mark>`, sub: `Press <b>A</b> until section <b>${S.sec}</b> is lit <b>solid</b> (blinking = scratch section), then pattern key <b>${S.num}</b>.`,
+    dia: capsHtml([{ l: 'A', n: 1, sub: `section ${S.sec} · solid` }, '→', { l: String(S.num), n: 2 }]) });
+  P.push({ kick: K('Setup'), title: 'Clear the pattern', sub: `Hold <b>PATTERN CLEAR</b>, press <b>${S.num}</b>.`, dia: capsHtml([{ l: 'PATTERN CLEAR', mode: 'hold', n: 1 }, '+', { l: String(S.num), n: 2 }]) });
+  P.push({ kick: K('Setup'), title: 'Press <mark>PITCH MODE</mark>', sub: 'Blinking DUAS lights = empty pattern. You will now build it <b>one step per page</b>, 16 steps.', dia: capsHtml([{ l: 'PITCH MODE' }]) + stripHtml(u.steps, null, true) });
+  let cur = null;
+  u.steps.forEach((x, i) => {
+    const last = i === 15, K2 = K(`Step ${i + 1} / 16`), tail = last ? [] : ['→', { l: 'WRITE/NEXT', n: 0 }];
+    let title, sub, caps, extra = '';
+    if (x.t === 'N') {
+      cur = x;
+      title = `Press <span class="keycap">${esc(x.key)}</span>`;
+      sub = `Set the lights below, then ${last ? 'stop here' : 'press <b>WRITE/NEXT</b>'}.`;
+      caps = [{ l: x.key, n: 1 }]; extra = ttLeds(x) + kbdSvg(x.key);
+    } else if (x.t === 'T' && (cur || i)) {
+      title = 'Tie: <mark>TIME + TIE</mark>';
+      sub = `Keeps the last note ringing. On a new step press any key first (e.g. <b>C</b>), then hold <b>TIME</b> and press <b>TIE</b> (the UP key).`;
+      caps = [{ l: 'C', n: 1, sub: 'new step' }, '→', { l: 'TIME', mode: 'hold', n: 2 }, '+', { l: 'TIE', n: 3, sub: 'UP key' }];
+    } else {
+      title = 'Rest: <mark>TIME + REST</mark>';
+      sub = `Silent step. On a new step press any key first (e.g. <b>C</b>), then hold <b>TIME</b> and press <b>REST</b> (the ACCENT key).`;
+      caps = [{ l: 'C', n: 1, sub: 'new step' }, '→', { l: 'TIME', mode: 'hold', n: 2 }, '+', { l: 'REST', n: 3, sub: 'ACCENT key' }];
+    }
+    const n = caps.filter(c => c.n).length;
+    if (!last) caps.push('→', { l: 'WRITE/NEXT', n: n + 1 });
+    P.push({ kick: K2, title, sub, dia: capsHtml(caps) + extra + stripHtml(u.steps, new Set([i])) });
+  });
+  P.push({ kick: K('Save'), title: 'Press <mark>FUNCTION</mark>', sub: 'Saves the 16 steps and leaves step editing. <b>Don\'t</b> press WRITE/NEXT after step 16 — that would add step 17.', dia: capsHtml([{ l: 'FUNCTION' }]) });
+  P.push({ kick: K('Done'), title: `Pattern ${S.label} ✓`, sub: `Press <b>${dev.run}</b> to hear it.`, dia: stripHtml(u.steps, null, true) });
+  return P;
+}
+function ttTrackPages(R, dev, b1) {
+  const P = [], firstBar = R.bars[0].bar, lastBar = R.bars[b1 - 1].bar;
+  const used = R.order.slice(0, b1).map(i => R.uniques[i].slot);
+  const groups = [...new Set(used.map(s => s.g))], g = groups[0];
+  const K = (...x) => ['Track write', `Bars ${firstBar}–${lastBar}`, ...x];
+  P.push({ kick: K('Setup'), title: 'Turn <b>MODE</b> to <mark>TRACK WRITE</mark>', wide: true, sub: `Now chain bars ${firstBar}–${lastBar} into a track.`, dia: knobSvg('MODE', TT_MODE_POS, 'TRACK WRITE') });
+  P.push({ kick: K('Setup'), title: `Turn <b>TRACK / PRESET</b> to <mark>${g}</mark>`, sub: `Track ${g} uses pattern group ${g}, where your patterns are.` + (groups.length > 1 ? ` <b style="color:var(--hot)">Some patterns are in group ${groups.slice(1).join(', ')} and can't go in this track.</b>` : ''),
+    dia: knobSvg('TRACK / PRESET', ['1', '2', '3', '4', '5', '6', '7'], String(g)) });
+  P.push({ kick: K('Setup'), title: 'Press <mark>PATTERN CLEAR</mark>', sub: 'Goes back to bar 1 of the track.' + (b1 > 4 ? ` You re-enter it from bar ${firstBar}.` : ''), dia: capsHtml([{ l: 'PATTERN CLEAR' }]) });
+  let prevSec = null;
+  R.order.slice(0, b1).forEach((ui, i) => {
+    const s = R.uniques[ui].slot, caps = [];
+    if (s.sec !== prevSec) caps.push({ l: s.sec, n: caps.length + 1, sub: 'section' }, '→');
+    caps.push({ l: String(s.num), n: caps.filter(c => c.n).length + 1 }, '→', { l: 'WRITE/NEXT', n: caps.filter(c => c.n).length + 2 });
+    P.push({ kick: K(`Bar ${R.bars[i].bar}`, `${i + 1} / ${b1}`), title: `Bar ${R.bars[i].bar}: <mark>${s.num}${s.sec}</mark>`,
+      sub: (s.sec !== prevSec ? `Select section <b>${s.sec}</b>, then ` : 'Press ') + `pattern key <b>${s.num}</b>, then <b>WRITE/NEXT</b>.`,
+      dia: capsHtml(caps) + stripHtml(R.uniques[ui].steps, null, true) });
+    prevSec = s.sec;
+  });
+  P.push({ kick: K('End'), title: 'Track entered', sub: 'Blinking DUAS lights mean you are past the last bar. If the track was longer before, delete extra bars with <b>FUNCTION + DEL</b>.', dia: capsHtml([{ l: 'FUNCTION', mode: 'hold', n: 1 }, '+', { l: 'DEL', n: 2, sub: 'C# key' }]) });
+  P.push({ kick: ['Finished'], title: `Bars ${firstBar}–${lastBar} done!`, wide: true,
+    sub: `To play: <b>MODE</b> → <b>TRACK PLAY</b>, press <b>PATTERN CLEAR</b> (bar 1), then <b>${dev.run}</b>.`, dia: knobSvg('MODE', TT_MODE_POS, 'TRACK PLAY'), outro: true });
+  return P;
+}
+
 function genPages(u, dev, bar) {
   const S = u.slot, P = [], K = (...x) => [`Bar ${bar}`, S.label, ...x];
   P.push({ kick: K('Setup'), title: `Open an empty <mark>16-step</mark> pattern`, sub: 'Each step = one 16th note.', dia: stripHtml(u.steps, null, true) });
@@ -911,10 +984,11 @@ function chunkPages(R, dev, c, fileName) {
       continue;
     }
     seen.add(ui);
-    const fn = dev.fam === 'orig' ? origPages : dev.fam === 'x0x' ? x0xPages : genPages;
+    const fn = dev.fam === 'orig' ? origPages : dev.fam === 'tt' ? ttPages : dev.fam === 'x0x' ? x0xPages : genPages;
     pages.push(...fn(u, dev, bar));
   }
   if (dev.fam === 'orig') { pages.push(...trackPages(R, dev, b1)); return pages; }
+  if (dev.fam === 'tt') { pages.push(...ttTrackPages(R, dev, b1)); return pages; }
   const chain = [];
   for (let b = b0; b < b1; b++) { if (chain.length) chain.push('→'); chain.push({ l: R.uniques[R.order[b]].slot.label, sub: 'bar ' + R.bars[b].bar }); }
   pages.push({ kick: ['Finished'], title: `Bars ${firstBar}–${lastBar} done!`, wide: true, sub: 'Play them in this order:', dia: capsHtml(chain), outro: true });
