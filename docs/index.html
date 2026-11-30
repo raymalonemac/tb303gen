@@ -186,7 +186,7 @@ header .btn{padding:10px 18px}
 #drive .ret:before{left:50%;top:6px;bottom:6px;width:1px}
 #drive .ret:after{top:50%;left:6px;right:6px;height:1px}
 #drive .dot{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:var(--p);box-shadow:0 0 14px var(--p)}
-html.nodrive #driveBtn,html.nodrive #styleBtn,html.nodrive #heartBtn,html.nodrive #styleDot{display:none!important}
+html.nodrive #driveBtn,html.nodrive #heartBtn{display:none!important}
 #drive .dbtn{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #drive .btn{padding:8px 10px;font-size:11px;letter-spacing:.1em}
 #drive .dtxt{white-space:pre;font:10px/1.4 ui-monospace,Menlo,monospace;color:var(--mut);min-width:84px}
@@ -690,7 +690,7 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
     <button class="btn" id="loadBtn" style="--col:var(--c)" data-ic="load" title="Load .mid" aria-label="Load MIDI file"></button>
     <button class="btn" id="dlBtn" style="--col:var(--v)" data-ic="download" title="Download .mid" aria-label="Download MIDI file"></button>
     <button class="btn" id="driveBtn" style="--col:var(--v)" data-ic="drive" title="Save to Drive (down arrow)" aria-label="Save to Drive"></button>
-    <button class="btn" id="styleBtn" style="--col:var(--c)" data-ic="style" title="Learn a style from your .mid folder" aria-label="Style"></button>
+    <button class="btn" id="styleBtn" style="--col:var(--c)" data-ic="style" title="Learn your style from your downloads" aria-label="Style"></button>
     <button class="btn" id="heartBtn" style="--col:var(--p)" data-ic="heart" title="Play the saved .mid files" aria-label="Play saved loops"></button>
     <button class="btn" id="renBtn" style="--col:var(--v);display:none" data-ic="pen" title="Rename this file (adds a name at the end)" aria-label="Rename"></button>
   </div>
@@ -2697,42 +2697,100 @@ function styleScale() {
   return sc[0].k;
 }
 
+/* One file -> a handful of small numbers (its "features"). The learning library keeps only these, never the file. */
+function fileFeat(r) {
+  const bars = r.pat.length / BAR, steps = r.pat.length, rootPc = r.root % 12;
+  let cnt = 0, ax = 0, sx = 0, up = 0, hs = 5381;
+  const o = new Array(16).fill(0), a = new Array(16).fill(0), h = new Array(12).fill(0);
+  r.pat.forEach((st, i) => {
+    hs = ((hs * 33) ^ (st.a ? st.p * 4 + (st.x ? 2 : 0) + (st.s ? 1 : 0) + 1 : 0)) >>> 0;
+    if (!st.a) return; cnt++; o[i % 16]++; if (st.x) { ax++; a[i % 16]++; } if (st.s) sx++; h[((st.p - rootPc) % 12 + 12) % 12]++;
+  });
+  if (cnt < 4) return null;
+  const lo = Math.min(...r.pat.filter(st => st.a).map(st => st.p));
+  r.pat.forEach(st => { if (st.a && st.p - lo >= 9) up++; });
+  const R3 = v => Math.round(v * 1000) / 1000;
+  return { h: hs, on: o.map(v => R3(v / bars)), ac: a.map((v, i) => R3(v / Math.max(1, o[i]))), pc: h.map(v => R3(v / cnt)), sc: r.scale,
+           dens: R3(cnt / steps), acc: R3(ax / cnt), sli: R3(sx / cnt), oct: R3(up / cnt), bpm: (r.bpm >= 60 && r.bpm <= 200) ? Math.round(r.bpm) : 0, cnt };
+}
+
+function styleFromFeats(fs, ws) {                       // ws: optional weight per file (recent files can count more)
+  ws = ws || fs.map(() => 1);
+  const W = ws.reduce((x, y) => x + y, 0) || 1;
+  const on = new Array(16).fill(0), ac = new Array(16).fill(0), pc = new Array(12).fill(0), votes = {};
+  let dens = 0, acc = 0, sli = 0, oct = 0, bs = 0, bw = 0, notes = 0;
+  fs.forEach((f, k) => {
+    const w = ws[k];
+    for (let i = 0; i < 16; i++) { on[i] += f.on[i] * w; ac[i] += f.ac[i] * w; }
+    for (let i = 0; i < 12; i++) pc[i] += f.pc[i] * w;
+    votes[f.sc] = (votes[f.sc] || 0) + w;
+    dens += f.dens * w; acc += f.acc * w; sli += f.sli * w; oct += f.oct * w; notes += f.cnt;
+    if (f.bpm) { bs += f.bpm * w; bw += w; }
+  });
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const prof = on.map(v => v / W), pm = mean(prof) || 1;
+  const accr = ac.map(v => v / W), am = mean(accr) || 1;
+  const scales = Object.keys(votes).map(k => ({ k: +k, w: votes[k] })).sort((x, y) => y.w - x.w).slice(0, 4);
+  return { n: fs.length, rel: prof.map(v => clampN(v / pm, .15, 2.5)), arel: accr.map(v => clampN(v / am, .2, 3)), pc: pc.map(v => v / W), scales,
+           gen: { notes: clampN(dens / W, .1, .9), accents: clampN(acc / W, .05, .95), slides: clampN(sli / W, .02, .95), octave: clampN(oct / W, .02, .95) },
+           bpm: bw ? Math.round(bs / bw) : 0, notes };
+}
+
 function analyzeStyle(files) {                          // files: [{name, bytes}]
-  const on = new Array(16).fill(0), ac = new Array(16).fill(0), pc = new Array(12).fill(0), scaleVotes = {};
-  let n = 0, skipped = 0, dens = 0, acc = 0, sli = 0, oct = 0, bpmSum = 0, bpmN = 0, notesTotal = 0;
+  const fs = []; let skipped = 0;
   files.forEach(f => {
     let r;
     try { r = midiToPattern(parseMidi(f.bytes)); } catch (e) { skipped++; return; }
-    const bars = r.pat.length / BAR, steps = r.pat.length, rootPc = r.root % 12;
-    let cnt = 0, ax = 0, sx = 0, up = 0;
-    const o = new Array(16).fill(0), a = new Array(16).fill(0), h = new Array(12).fill(0);
-    r.pat.forEach((s, i) => { if (!s.a) return; cnt++; o[i % 16]++; if (s.x) { ax++; a[i % 16]++; } if (s.s) sx++; h[((s.p - rootPc) % 12 + 12) % 12]++; });
-    if (cnt < 4) { skipped++; return; }
-    const lo = Math.min(...r.pat.filter(s => s.a).map(s => s.p));
-    r.pat.forEach(s => { if (s.a && s.p - lo >= 9) up++; });
-    for (let i = 0; i < 16; i++) { on[i] += o[i] / bars; ac[i] += a[i] / Math.max(1, o[i]); }
-    for (let i = 0; i < 12; i++) pc[i] += h[i] / cnt;
-    scaleVotes[r.scale] = (scaleVotes[r.scale] || 0) + 1;
-    dens += cnt / steps; acc += ax / cnt; sli += sx / cnt; oct += up / cnt; notesTotal += cnt;
-    if (r.bpm >= 60 && r.bpm <= 200) { bpmSum += r.bpm; bpmN++; }
-    n++;
+    const ft = fileFeat(r); if (!ft) { skipped++; return; }
+    fs.push(ft);
   });
-  if (!n) return { n: 0, skipped };
-  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
-  const prof = on.map(v => v / n), pm = mean(prof) || 1;
-  const accr = ac.map(v => v / n), am = mean(accr) || 1;
-  const pcs = pc.map(v => v / n);
-  const scales = Object.keys(scaleVotes).map(k => ({ k: +k, w: scaleVotes[k] })).sort((x, y) => y.w - x.w).slice(0, 4);
-  return { n, skipped, data: {
-    n, rel: prof.map(v => clampN(v / pm, .15, 2.5)), arel: accr.map(v => clampN(v / am, .2, 3)), pc: pcs, scales,
-    gen: { notes: clampN(dens / n, .1, .9), accents: clampN(acc / n, .05, .95), slides: clampN(sli / n, .02, .95), octave: clampN(oct / n, .02, .95) },
-    bpm: bpmN ? Math.round(bpmSum / bpmN) : 0, notes: notesTotal } };
+  if (!fs.length) return { n: 0, skipped };
+  return { n: fs.length, skipped, data: styleFromFeats(fs) };
+}
+
+/* ---- LEARNING LIBRARY: every .mid you download teaches STYLE. Only small feature records are kept in this browser
+   (localStorage), newest last. Newer downloads weigh a little more, so the style follows your taste as it moves and gets
+   closer the more you download. From 3 downloads on, STYLE switches itself on once; 25+ turns the dot purple. */
+const LIBK = 'b303lib', LIB_MAX = 300, LIB_DECAY = .96, LIB_MIN = 3, LIB_FULL = 25;
+let LIB = [];
+try { LIB = JSON.parse(localStorage.getItem(LIBK) || '[]'); if (!Array.isArray(LIB)) LIB = []; } catch (e) { LIB = []; }
+const libSave = () => { try { localStorage.setItem(LIBK, JSON.stringify(LIB)); } catch (e) {} };
+const libFlag = () => { try { localStorage.setItem('b303libon', styleOn ? '1' : '0'); } catch (e) {} };
+function libStyle() {
+  if (LIB.length < LIB_MIN) return null;
+  const n = LIB.length;
+  return styleFromFeats(LIB, LIB.map((_, i) => Math.pow(LIB_DECAY, n - 1 - i)));
+}
+function libRebuild(first) {                            // first: true when a download just crossed the minimum
+  if (STYLE && styleSrc === 'manual') return;           // a style you analysed / loaded yourself stays until you pick MY DOWNLOADS
+  const d = libStyle();
+  if (!d) { if (styleSrc === 'lib') { STYLE = null; styleOn = false; styleReady = false; styleFull = false; } refreshStyleBtn(); return; }
+  STYLE = d; styleSrc = 'lib'; styleReady = true; styleFull = LIB.length >= LIB_FULL;
+  if (first) { styleOn = true; applyStyleFaders(); libFlag(); }
+  refreshStyleBtn();
+}
+function libLearn(bytes) {
+  let ft = null;
+  try { ft = fileFeat(midiToPattern(parseMidi(bytes))); } catch (e) {}
+  if (!ft) return;
+  const before = LIB.length;
+  LIB = LIB.filter(f => f.h !== ft.h);                  // the same loop saved twice counts once (and counts as fresh)
+  LIB.push(ft); if (LIB.length > LIB_MAX) LIB = LIB.slice(LIB.length - LIB_MAX);
+  libSave();
+  libRebuild(before < LIB_MIN && LIB.length >= LIB_MIN && !STYLE);
+}
+function libInit() {                                    // at load: the style is rebuilt from what was learned on earlier visits
+  if (LIB.length < LIB_MIN) return;
+  let on = '1'; try { on = localStorage.getItem('b303libon') || '1'; } catch (e) {}
+  STYLE = libStyle(); styleSrc = 'lib'; styleReady = true; styleFull = LIB.length >= LIB_FULL; styleOn = on === '1';
+  if (styleOn) applyStyleFaders();
+  refreshStyleBtn();
 }
 
 function styleSummary() {
   const g = STYLE.gen, top = STYLE.scales[0], pct = v => Math.round(v * 100) + '%';
   const names = STYLE.scales.map(s => SCALES[s.k].n);
-  return STYLE.n + ' file' + (STYLE.n > 1 ? 's' : '') + ' / ' + STYLE.notes + ' notes. Mostly ' + names.slice(0, 2).join(' + ') + '. Notes ' + pct(g.notes) +
+  return (styleSrc === 'lib' ? 'Learned from your ' + STYLE.n + ' download' + (STYLE.n > 1 ? 's' : '') + ' / ' : STYLE.n + ' file' + (STYLE.n > 1 ? 's' : '') + ' / ') + STYLE.notes + ' notes. Mostly ' + names.slice(0, 2).join(' + ') + '. Notes ' + pct(g.notes) +
          ', accents ' + pct(g.accents) + ', slides ' + pct(g.slides) + ', octave up ' + pct(g.octave) + (STYLE.bpm ? ', around ' + STYLE.bpm + ' bpm' : '') + '.';
 }
 
@@ -2976,6 +3034,7 @@ function keysModal() {
    It only runs when the folder changed since last time, never touches the faders, never switches STYLE on by itself,
    and never replaces a style you analysed or loaded yourself. */
 function autoStyle() {
+  if (styleSrc === 'lib') return;                                      // learned from your downloads: nothing to read
   if (STYLE && (styleSrc === 'manual' || !(window.google && google.script && google.script.run))) { styleReady = true; styleFull = true; refreshStyleBtn(); return; }   // nothing to analyse: a style you made / loaded is complete
   if (!(window.google && google.script && google.script.run)) return;
   styleBusy = true;
@@ -3005,7 +3064,7 @@ function autoStyle() {
   }, () => { done(); if (window.B303_DRIVE && !autoStyle.retry) { let used = false; try { used = !!localStorage.getItem('b303drive'); } catch (e) {} if (used) { autoStyle.retry = true; addEventListener('pointerup', () => autoStyle(), { once: true }); } } });
 }
 
-function refreshStyleBtn() { const dot = $('#styleDot'); if (dot) { dot.classList.toggle('ok', !!(STYLE && styleReady && !styleFull)); dot.classList.toggle('full', !!(STYLE && styleFull)); } const b = $('#styleBtn'); if (b) { b.classList.toggle('on', !!(styleOn && STYLE)); b.title = STYLE ? 'Style: ' + (styleOn ? 'on' : 'off') : 'Learn a style from your .mid folder'; } }
+function refreshStyleBtn() { const dot = $('#styleDot'); if (dot) { dot.classList.toggle('ok', !!(STYLE && styleReady && !styleFull)); dot.classList.toggle('full', !!(STYLE && styleFull)); } const b = $('#styleBtn'); if (b) { b.classList.toggle('on', !!(styleOn && STYLE)); b.title = STYLE ? 'Style: ' + (styleOn ? 'on' : 'off') : 'Learn your style from your downloads'; } }
 
 /* ---- STYLE page: full screen, big targets, three groups (learn / keep / reset) */
 let stylePageOpen = false, stylePageSig = '', stylePageTimer = 0;
@@ -3020,7 +3079,7 @@ function stylePageEl() {
     '<div class="sp-h">RESET</div><div class="sp-grid" id="spReset"></div>';
   document.body.appendChild(p);
   $('#spBack').onclick = closeStylePage;
-  $('#spSwitch').onclick = () => { if (!STYLE) return; styleOn = !styleOn; if (styleOn) applyStyleFaders(); saveStyle(); refreshStyleBtn(); renderStylePage(true); };
+  $('#spSwitch').onclick = () => { if (!STYLE) return; styleOn = !styleOn; if (styleOn) applyStyleFaders(); if (styleSrc === 'lib') libFlag(); saveStyle(); refreshStyleBtn(); renderStylePage(true); };
   return p;
 }
 function spTile(host, label, sub, col, enabled, fn) {
@@ -3030,17 +3089,19 @@ function spTile(host, label, sub, col, enabled, fn) {
 function renderStylePage(force) {
   if (!stylePageOpen) return;
   const hasDrive = !!(window.google && google.script && google.script.run);
-  const sig = [!!STYLE, styleOn, styleBusy, styleReady, styleFull, STYLE ? STYLE.n : 0, hasDrive].join('|');
+  const sig = [!!STYLE, styleOn, styleBusy, styleReady, styleFull, STYLE ? STYLE.n : 0, hasDrive, LIB.length, styleSrc].join('|');
   if (!force && sig === stylePageSig) return; stylePageSig = sig;
   $('#spDot').className = STYLE && styleFull ? 'full' : STYLE && styleReady ? 'ok' : ''; dotCounter();
-  $('#spSum').textContent = STYLE ? styleSummary() : (styleBusy ? 'Reading the Drive folder...' : 'No style learned yet');
+  $('#spSum').textContent = STYLE ? styleSummary() : (styleBusy ? 'Reading the Drive folder...' : LIB.length ? 'Learning from your downloads: ' + LIB.length + ' of ' + LIB_MIN + ' needed to start.' : 'No style yet. Every .mid you download teaches it.');
   const sw = $('#spSwitch'); sw.disabled = !STYLE; sw.classList.toggle('on', !!(STYLE && styleOn)); sw.setAttribute('aria-pressed', !!(STYLE && styleOn));
   sw.textContent = !STYLE ? 'STYLE OFF' : styleOn ? 'STYLE ON' : 'STYLE OFF';
   const L = $('#spLearn'), K = $('#spKeep'), R = $('#spReset'); L.innerHTML = K.innerHTML = R.innerHTML = '';
   if (hasDrive) spTile(L, 'DRIVE FOLDER', 'Google Drive', '--g', true, analyzeDrive);
+  spTile(L, 'MY DOWNLOADS', LIB.length >= LIB_MIN ? LIB.length + ' learned' : LIB.length + ' of ' + LIB_MIN, '--g', LIB.length >= LIB_MIN, () => { STYLE = libStyle(); styleSrc = 'lib'; styleOn = true; styleReady = true; styleFull = LIB.length >= LIB_FULL; applyStyleFaders(); libFlag(); refreshStyleBtn(); renderStylePage(true); });
   spTile(L, 'FILES', 'This device', '--c', true, analyzeLocal);
   spTile(K, 'SAVE STYLE', 'Store it', '--g', !!STYLE, saveStyleFlow);
   spTile(K, 'LOAD STYLE', 'Use a saved one', '--c', true, loadStyleFlow);
+  spTile(R, 'CLEAR HISTORY', 'Forget downloads', '--p', LIB.length > 0, () => modal({ title: 'CLEAR HISTORY', text: 'Forget the ' + LIB.length + ' downloads STYLE learned from?', buttons: [{ label: 'CLEAR', col: '--p', onclick: () => { LIB = []; libSave(); if (styleSrc === 'lib') { STYLE = null; styleOn = false; styleReady = false; styleFull = false; } refreshStyleBtn(); renderStylePage(true); } }, { label: 'CANCEL', primary: true }] }));
   spTile(R, 'FORGET STYLE', 'Clear it', '--p', !!STYLE, () => { STYLE = null; styleOn = false; styleReady = false; styleFull = false; styleSrc = 'manual'; saveStyle(); refreshStyleBtn(); renderStylePage(true); });
 }
 function closeStylePage() { stylePageOpen = false; clearInterval(stylePageTimer); const p = $('#stylePage'); if (p) p.classList.remove('open'); }
@@ -3056,6 +3117,7 @@ function download() {
 }
 function doDownload(custom) {
   const bytes = buildMidi(shown, P.tempo), name = midiFileName(custom);
+  libLearn(bytes);
   const blob = new Blob([bytes], { type: 'audio/midi' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -3064,7 +3126,7 @@ function doDownload(custom) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   modal({
     title: 'MIDI DOWNLOADED', file: name,
-    text: '16 bars in ' + ROOTS[curRoot % 12] + ' ' + SCALES[curScale].n + ' at ' + Math.round(P.tempo) + ' bpm. If nothing downloaded, your browser blocked it here: use SAVE TO DRIVE.',
+    text: '16 bars in ' + ROOTS[curRoot % 12] + ' ' + SCALES[curScale].n + ' at ' + Math.round(P.tempo) + ' bpm. If nothing downloaded, your browser blocked it.' + (LIB.length >= LIB_MIN ? ' Style: learned from ' + LIB.length + ' downloads.' : ' Style: ' + LIB.length + ' of ' + LIB_MIN + ' downloads to start learning.'),
     buttons: [{ label: 'DOWNLOAD AGAIN', col: '--v', close: false, onclick: () => { const b2 = document.createElement('a'); b2.href = url; b2.download = name; document.body.appendChild(b2); b2.click(); b2.remove(); } },
               { label: 'OK', primary: true }]
   });
@@ -3346,7 +3408,7 @@ function init() {
   $('#styleBtn').onclick = styleMenu;
   $('#keyBtn').onclick = keysModal;
   refreshKeysUi();
-  setTimeout(autoStyle, 1500);
+  setTimeout(() => { libInit(); autoStyle(); }, 1500);
   $('#heartBtn').onclick = heartPress;
   $('#renBtn').onclick = jukeRename;
   refreshStyleBtn();
