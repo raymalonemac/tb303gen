@@ -14,7 +14,7 @@
    driveClientId : OAuth 2.0 "Web application" client id from console.cloud.google.com (Drive features stay hidden without it)
    cfBeaconToken : Cloudflare Web Analytics token (optional, leave '' to skip)
    trackUrl      : URL of a Cloudflare Worker that receives visit pings (optional, leave '' to skip) */
-window.B303_CFG = { driveClientId: '', cfBeaconToken: '', trackUrl: '' };
+window.B303_CFG = { driveClientId: '', cfBeaconToken: '', trackUrl: 'https://still-mode-b702.iraymalone.workers.dev' };
 /* https://.../?style=acid opens the page in the acid skin */
 try { const q = new URLSearchParams(location.search); if (String(q.get('style') || '').toLowerCase() === 'acid' || q.has('acid')) window.B303_STYLE = 'acid'; } catch (e) {}
 </script>
