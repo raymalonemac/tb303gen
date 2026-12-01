@@ -719,6 +719,7 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
       <div class="pbody">
         <div class="setupcol">
           <div class="srow"><span class="lab" data-ic="gear" data-t="MENUS" title="Menus: icons or text" aria-label="Menus: icons or text"></span><div class="seg" id="modeSw"><button type="button" data-m="icons" title="Icons" aria-label="Icons"></button><button type="button" data-m="text" title="Text" aria-label="Text">Aa</button></div></div>
+          <div class="srow"><span class="lab" title="Real 303 playback quirks: slide curve, accent build-up" aria-label="303 quirks" style="width:auto;letter-spacing:.12em;font-size:11px;font-weight:700">303 QUIRKS</span><div class="seg" id="qkSw"><button type="button" data-q="1">ON</button><button type="button" data-q="0">OFF</button></div></div>
           <div class="srow"><span class="pair"><span class="lab" data-ic="root" title="Root note" aria-label="Root note"></span><select id="root"></select><span class="btngrp" data-for="root"></span></span><span class="pair"><span class="lab" data-ic="scale" title="Scale" aria-label="Scale"></span><select id="scale"></select><span class="btngrp" data-for="scale"></span></span><button class="btn" id="keyBtn" style="--col:var(--g)" data-ic="keys" title="Pick the notes on a keyboard instead of a root and scale" aria-label="Keyboard"></button></div>
           <div class="srow"><span class="lab" data-ic="midi" title="MIDI out" aria-label="MIDI out"></span><select id="midiOut"><option value="">Browser audio only</option></select><span class="btngrp" data-for="midiOut"></span><span id="midiNote" class="lab"></span></div>
         </div>
@@ -2292,7 +2293,8 @@ function hat(t) {
    - ACCENT: louder, a bigger and snappier filter sweep, and the decay is a fixed short one that ignores the DECAY knob.
    - ACCENT BUILD-UP: the accent circuit is a capacitor that charges on every accented note and leaks away over a third of a second of real time,
      so accents that come close together pile up: each one hits harder than the one before (and it fades if they are spread out). */
-let accCharge = 0, accT = 0;
+let accCharge = 0, accT = 0, QUIRKS = true;
+try { QUIRKS = localStorage.getItem('b303quirks') !== '0'; } catch (e) {}
 function glideTo(from, to, t, sp) {
   const dur = Math.max(.03, Math.min(.12, sp - .002)), tau = .02, N = 24, c = new Float32Array(N);
   for (let k = 0; k < N; k++) c[k] = to * Math.pow(from / to, Math.exp(-(k / (N - 1) * dur) / tau));
@@ -2304,17 +2306,18 @@ function bassStep(s, nx, t, sp) {
   const f = hz(s.p), accent = s.x;
   accCharge *= Math.exp(-Math.max(0, t - accT) / .35); accT = t;           // the accent capacitor leaks...
   if (accent) accCharge = Math.min(1, accCharge + .4);                      // ...and every accented note charges it
-  const acc = accent ? accCharge : 0;
-  const envAmt = E.envmod * (accent ? 1.3 + acc : 1);                       // one accent ~ the old 1.6x; a run of them goes up to 2.3x
+  const acc = accent && QUIRKS ? accCharge : 0;
+  const envAmt = E.envmod * (accent ? (QUIRKS ? 1.3 + acc : 1.6) : 1);       // one accent ~ the plain 1.6x; a run of them goes up to 2.3x
   const base = E.cutoff;
   const peak = Math.min(base * (1 + envAmt * 8), 12000);
-  const vol = accent ? .88 + .3 * acc : .7;
+  const vol = accent ? (QUIRKS ? .88 + .3 * acc : 1) : .7;
 
   f1.Q.setValueAtTime(E.reso * 18, t);
 
   osc.frequency.cancelScheduledValues(t);
   if (gateHeld) {                                           // previous note slid into this one
-    glideTo(lastFreq, f, t, sp);
+    if (QUIRKS) glideTo(lastFreq, f, t, sp);
+    else { osc.frequency.setValueAtTime(lastFreq, t); osc.frequency.exponentialRampToValueAtTime(f, t + .06); }
     amp.gain.cancelScheduledValues(t);
     amp.gain.setTargetAtTime(vol, t, .01);
   } else {
@@ -2322,7 +2325,7 @@ function bassStep(s, nx, t, sp) {
     [f1, f2].forEach(flt => {
       flt.frequency.cancelScheduledValues(t);
       flt.frequency.setValueAtTime(peak, t);
-      flt.frequency.setTargetAtTime(base, t + .002, accent ? .06 : E.decay * .3);   // accent: fixed short sweep, the knob does not matter
+      flt.frequency.setTargetAtTime(base, t + .002, accent ? (QUIRKS ? .06 : E.decay * .2) : E.decay * .3);   // accent: fixed short sweep, the knob does not matter
     });
     amp.gain.cancelScheduledValues(t);
     amp.gain.setTargetAtTime(vol, t, .002);
@@ -3325,6 +3328,9 @@ function init() {
   applyTexts();
   { const g = document.querySelector('#modeSw button[data-m="icons"]'); if (g) g.innerHTML = ic('mix'); }
   document.querySelectorAll('#modeSw button').forEach(b => { b.onclick = () => setMenuMode(b.dataset.m === 'text'); });
+  const qkShow = () => document.querySelectorAll('#qkSw button').forEach(b => b.classList.toggle('on', (b.dataset.q === '1') === QUIRKS));
+  document.querySelectorAll('#qkSw button').forEach(b => { b.onclick = () => { QUIRKS = b.dataset.q === '1'; try { localStorage.setItem('b303quirks', QUIRKS ? '1' : '0'); } catch (e) {} qkShow(); }; });
+  qkShow();
   let m0 = 'text';
   setMenuMode(m0 === 'text');
   armAudioUnlock();
