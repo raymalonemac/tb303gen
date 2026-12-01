@@ -3418,7 +3418,8 @@ function init() {
     try {
       const bytes = buildMidi(shown, P.tempo); let bin = '';
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      localStorage.setItem('b303toscribe', JSON.stringify({ name: midiFileName(''), b64: btoa(bin), t: Date.now() }));
+      const pay = JSON.stringify({ name: midiFileName(''), b64: btoa(bin), t: Date.now() });
+      localStorage.setItem('b303toscribe', pay); localStorage.setItem('b303resume', pay);      // the second copy lets the loop come back when Scribe's smiley returns here
     } catch (e) {}
   });
   $('#dlBtn').onclick   = download;
@@ -3427,6 +3428,16 @@ function init() {
   $('#keyBtn').onclick = keysModal;
   refreshKeysUi();
   setTimeout(() => { libInit(); autoStyle(); }, 1500);
+  setTimeout(() => {                                          // back from SCRIBE (its smiley): the loop that was sent is on the roll again
+    try {
+      if (!localStorage.getItem('b303back')) return;
+      localStorage.removeItem('b303back');
+      const h = JSON.parse(localStorage.getItem('b303resume') || 'null');
+      if (!h || !h.b64 || Date.now() - h.t > 6 * 3600e3) return;
+      const bin = atob(h.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      loadBytes(h.name || 'BASSLINER303.mid', u, true);
+    } catch (e) {}
+  }, 500);
   $('#heartBtn').onclick = heartPress;
   $('#renBtn').onclick = jukeRename;
   refreshStyleBtn();

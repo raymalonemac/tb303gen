@@ -1055,7 +1055,7 @@ if (typeof document !== 'undefined') {
   $$('[data-logo] svg').forEach(v => {                                   // the smiley takes you back to BASSLINER303
     v.style.cursor = 'pointer'; v.setAttribute('role', 'link'); v.setAttribute('aria-label', 'Back to BASSLINER303');
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = 'Back to BASSLINER303'; v.prepend(t);
-    v.addEventListener('click', e => { e.stopPropagation(); location.href = '../'; });
+    v.addEventListener('click', e => { e.stopPropagation(); try { localStorage.setItem('b303back', '1'); } catch (x) {} location.href = '../'; });
   });
 
   /* ---- device picker ---- */
