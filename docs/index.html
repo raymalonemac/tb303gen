@@ -2285,31 +2285,47 @@ function hat(t) {
   n.start(t); n.stop(t + .07);
 }
 
-/* ---- 303 voice (single osc, so overlapping notes = true slide) */
+/* ---- 303 voice (single osc, so overlapping notes = true slide)
+   Behaviours of the real box that are copied here:
+   - SLIDE: the glide into the next note takes about 60 ms whatever the tempo, and it is a capacitor charging, so it is fast at first and
+     eases into the target (not a straight line). The gate stays open and neither the filter nor the amp envelope is retriggered.
+   - ACCENT: louder, a bigger and snappier filter sweep, and the decay is a fixed short one that ignores the DECAY knob.
+   - ACCENT BUILD-UP: the accent circuit is a capacitor that charges on every accented note and leaks away over a third of a second of real time,
+     so accents that come close together pile up: each one hits harder than the one before (and it fades if they are spread out). */
+let accCharge = 0, accT = 0;
+function glideTo(from, to, t, sp) {
+  const dur = Math.max(.03, Math.min(.12, sp - .002)), tau = .02, N = 24, c = new Float32Array(N);
+  for (let k = 0; k < N; k++) c[k] = to * Math.pow(from / to, Math.exp(-(k / (N - 1) * dur) / tau));
+  try { osc.frequency.setValueCurveAtTime(c, t, dur); }
+  catch (e) { osc.frequency.setValueAtTime(from, t); osc.frequency.exponentialRampToValueAtTime(to, t + .06); }
+}
 function bassStep(s, nx, t, sp) {
   osc.type = waveType;
   const f = hz(s.p), accent = s.x;
-  const envAmt = E.envmod * (accent ? 1.6 : 1);
+  accCharge *= Math.exp(-Math.max(0, t - accT) / .35); accT = t;           // the accent capacitor leaks...
+  if (accent) accCharge = Math.min(1, accCharge + .4);                      // ...and every accented note charges it
+  const acc = accent ? accCharge : 0;
+  const envAmt = E.envmod * (accent ? 1.3 + acc : 1);                       // one accent ~ the old 1.6x; a run of them goes up to 2.3x
   const base = E.cutoff;
   const peak = Math.min(base * (1 + envAmt * 8), 12000);
+  const vol = accent ? .88 + .3 * acc : .7;
 
   f1.Q.setValueAtTime(E.reso * 18, t);
 
   osc.frequency.cancelScheduledValues(t);
   if (gateHeld) {                                           // previous note slid into this one
-    osc.frequency.setValueAtTime(lastFreq, t);
-    osc.frequency.exponentialRampToValueAtTime(f, t + .06);
+    glideTo(lastFreq, f, t, sp);
     amp.gain.cancelScheduledValues(t);
-    amp.gain.setTargetAtTime(accent ? 1 : .7, t, .01);
+    amp.gain.setTargetAtTime(vol, t, .01);
   } else {
     osc.frequency.setValueAtTime(f, t);
     [f1, f2].forEach(flt => {
       flt.frequency.cancelScheduledValues(t);
       flt.frequency.setValueAtTime(peak, t);
-      flt.frequency.setTargetAtTime(base, t + .002, E.decay * (accent ? .2 : .3));
+      flt.frequency.setTargetAtTime(base, t + .002, accent ? .06 : E.decay * .3);   // accent: fixed short sweep, the knob does not matter
     });
     amp.gain.cancelScheduledValues(t);
-    amp.gain.setTargetAtTime(accent ? 1 : .7, t, .002);
+    amp.gain.setTargetAtTime(vol, t, .002);
   }
   lastFreq = f;
 
@@ -2445,7 +2461,7 @@ function startPlay() {
   if (!shown.length) generate();
   unlockAudio();
   active = shown; pending = null;
-  stepIdx = 0; gateHeld = false; queue.length = 0; lineage++;
+  stepIdx = 0; gateHeld = false; accCharge = 0; queue.length = 0; lineage++;
   LFOS.forEach(l => { l.phase = 0; });                     // LFO cycles start on the downbeat
   nextTime = ctx.currentTime + .08;
   playing = true;
