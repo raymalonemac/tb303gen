@@ -1052,6 +1052,11 @@ if (typeof document !== 'undefined') {
 
   const LOGO = `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#c6f400" stroke="#101113" stroke-width="4"/><ellipse cx="23" cy="26" rx="3.6" ry="6" fill="#101113"/><ellipse cx="41" cy="26" rx="3.6" ry="6" fill="#101113"/><path d="M16 37 Q32 54 48 37" fill="none" stroke="#101113" stroke-width="4.5" stroke-linecap="round"/></svg><em class="lt">303<span>//</span>SCRIBE</em>`;
   $$('[data-logo]').forEach(e => e.innerHTML = LOGO);
+  $$('[data-logo] svg').forEach(v => {                                   // the smiley takes you back to BASSLINER303
+    v.style.cursor = 'pointer'; v.setAttribute('role', 'link'); v.setAttribute('aria-label', 'Back to BASSLINER303');
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = 'Back to BASSLINER303'; v.prepend(t);
+    v.addEventListener('click', e => { e.stopPropagation(); location.href = '../'; });
+  });
 
   /* ---- device picker ---- */
   function devIcon(d) {
