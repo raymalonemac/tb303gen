@@ -2630,6 +2630,10 @@ function loadBytes(name, bytes, silent) {
 
 function pickLocal() {
   const fi = $('#fileIn');
+  if (document.fullscreenElement && document.exitFullscreen) {          // some browsers will not open a file picker over a full-screen page
+    try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    if (window.B303_armFs) window.B303_armFs();
+  }
   fi.value = ''; fi.multiple = false;
   fi.onchange = () => {
     const f = fi.files && fi.files[0]; if (!f) return;
@@ -2852,6 +2856,7 @@ function analyzeLocal() {
     Promise.all(fl.map(f => new Promise(res => { const rd = new FileReader(); rd.onload = () => res({ name: f.name, bytes: new Uint8Array(rd.result) }); rd.onerror = () => res(null); rd.readAsArrayBuffer(f); })))
       .then(a => finishAnalysis(a.filter(Boolean)));
   };
+  if (document.fullscreenElement && document.exitFullscreen) { try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) {} if (window.B303_armFs) window.B303_armFs(); }
   fi.click();
 }
 
@@ -3548,7 +3553,9 @@ init();
       removeEventListener('pointerup', go, true); removeEventListener('keydown', go, true);
       try { const p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (p && p.catch) p.catch(() => {}); } catch (e) {}
     };
-    addEventListener('pointerup', go, true); addEventListener('keydown', go, true);
+    const arm = () => { addEventListener('pointerup', go, true); addEventListener('keydown', go, true); };
+    window.B303_armFs = arm;                                   // pickLocal() uses this: leave full screen for the file picker, go back on the next tap
+    arm();
   } catch (e) {}
 })();
 })();
