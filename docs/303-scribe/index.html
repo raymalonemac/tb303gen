@@ -1050,28 +1050,23 @@ if (typeof document !== 'undefined') {
     opt: { src: null, mono: 'hi', tr: 0, acc: 100, slide: true, dedupe: true, trim: true, start: 0, maxBars: 0 },
     pdf: { range: 'chunk', layout: 'big', paper: 'letter', orient: 'landscape' } };
 
-  /* one player across tabs (see BASSLINER303): SCRIBE opens in a new tab, so the BASSLINER303 tab it came from may still be there, playing.
-     The smiley asks; if that tab answers, this tab closes and you land back on it (loop still going). Otherwise it opens BASSLINER303 here. */
-  let BUS = null, backWait = null; const TAB = Math.random().toString(36).slice(2);
+  /* one player across tabs (see BASSLINER303): its PLAY stops this preview, and this preview stops its loop.
+     The smiley closes this tab (SCRIBE opens in a new tab from BASSLINER303), which lands you back on BASSLINER303.
+     Opened on its own (no BASSLINER303 tab behind it), the smiley opens BASSLINER303 here instead. */
+  let BUS = null; const TAB = Math.random().toString(36).slice(2);
   try { BUS = new BroadcastChannel('b303'); } catch (e) {}
   const busSend = m => { if (BUS) { try { BUS.postMessage(Object.assign({ from: TAB }, m)); } catch (e) {} } };
   if (BUS) BUS.onmessage = e => {
     const m = e.data || {};
     if (m.from === TAB) return;
     if (m.t === 'play') { try { if (Player.playing) Player.stop(); } catch (x) {} }
-    if (m.t === 'pong' && m.to === TAB && backWait) { const f = backWait; backWait = null; f(); }
   };
   function backToBassliner() {
+    try { Player.stop(); } catch (x) {}
     const nav = () => { try { localStorage.setItem('b303back', '1'); } catch (x) {} location.href = '../'; };
-    if (!BUS) return nav();
-    const t = setTimeout(() => { backWait = null; nav(); }, 250);
-    backWait = () => {
-      clearTimeout(t);
-      try { Player.stop(); } catch (x) {}
-      window.close();                                                   // works for a tab that was opened from BASSLINER303's SCRIBE button
-      setTimeout(nav, 300);                                             // the browser refused to close it: go there in this tab instead
-    };
-    busSend({ t: 'ping' });
+    if (!window.opener) return nav();
+    window.close();
+    setTimeout(() => { if (!window.closed) nav(); }, 400);              // the browser refused to close it: go there in this tab instead
   }
 
   const LOGO = `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#c6f400" stroke="#101113" stroke-width="4"/><ellipse cx="23" cy="26" rx="3.6" ry="6" fill="#101113"/><ellipse cx="41" cy="26" rx="3.6" ry="6" fill="#101113"/><path d="M16 37 Q32 54 48 37" fill="none" stroke="#101113" stroke-width="4.5" stroke-linecap="round"/></svg><em class="lt">303<span>//</span>SCRIBE</em>`;

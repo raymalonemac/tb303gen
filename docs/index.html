@@ -715,7 +715,7 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
     </section>
     <section class="card panel" data-g="SETUP" style="position:relative">
       <div class="gname" data-ic="gear" title="Setup" aria-label="Setup"></div>
-      <a class="btn" id="scribeBtn" href="303-scribe/" target="_blank" rel="noopener" title="Open 303//SCRIBE" style="--col:var(--v);position:absolute;top:10px;right:12px;z-index:2;display:inline-block;width:auto;min-width:0;padding:9px 16px;font-size:11px;letter-spacing:.14em;text-decoration:none;text-align:center">SCRIBE</a>
+      <a class="btn" id="scribeBtn" href="303-scribe/" target="_blank" title="Open 303//SCRIBE" style="--col:var(--v);position:absolute;top:10px;right:12px;z-index:2;display:inline-block;width:auto;min-width:0;padding:9px 16px;font-size:11px;letter-spacing:.14em;text-decoration:none;text-align:center">SCRIBE</a>
       <div class="pbody">
         <div class="setupcol">
           <div class="srow"><span class="lab" data-ic="gear" data-t="MENUS" title="Menus: icons or text" aria-label="Menus: icons or text"></span><div class="seg" id="modeSw"><button type="button" data-m="icons" title="Icons" aria-label="Icons"></button><button type="button" data-m="text" title="Text" aria-label="Text">Aa</button></div></div>
@@ -2476,7 +2476,7 @@ function stopPlay() {
 }
 
 /* ---- one player across tabs: SCRIBE opens in its own tab, so this tab can still be playing when another BASSLINER303 starts.
-   Whoever presses PLAY last wins; SCRIBE's smiley pings first and, if a BASSLINER303 tab answers, closes itself to go back to it. */
+   Whoever presses PLAY last wins (SCRIBE's preview included). */
 var BUS = null, TAB = Math.random().toString(36).slice(2);
 try { BUS = new BroadcastChannel('b303'); } catch (e) {}
 function busSend(m) { if (BUS) { try { BUS.postMessage(Object.assign({ from: TAB }, m)); } catch (e) {} } }
@@ -2484,7 +2484,6 @@ if (BUS) BUS.onmessage = e => {
   const m = e.data || {};
   if (m.from === TAB) return;
   if (m.t === 'play' && playing) stopPlay();
-  if (m.t === 'ping') busSend({ t: 'pong', to: m.from });
 };
 
 /* ================================================================== MIDI file */
@@ -3428,6 +3427,7 @@ function init() {
   };
   $('#loadBtn').onclick = loadMidi;
   $('#scribeBtn').addEventListener('click', () => {            // SCRIBE gets the loop that is on screen (it can still load another file itself)
+    if (playing) stopPlay();                                   // the loop stops when SCRIBE opens in its new tab
     try {
       const bytes = buildMidi(shown, P.tempo); let bin = '';
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
