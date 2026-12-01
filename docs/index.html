@@ -3510,7 +3510,9 @@ init();
     const de = document.documentElement;
     if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled) || !(de.requestFullscreen || de.webkitRequestFullscreen)) return;
     if (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches) return;
-    const go = () => {
+    const go = e => {
+      /* a tap that has to open the file picker (LOAD .MID, anything inside a box) must keep its "user gesture": full screen would use it up */
+      if (e && e.target && e.target.closest && e.target.closest('#loadBtn,#modal,input,label,a')) return;
       removeEventListener('pointerup', go, true); removeEventListener('keydown', go, true);
       try { const p = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (p && p.catch) p.catch(() => {}); } catch (e) {}
     };
