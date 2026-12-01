@@ -2449,6 +2449,7 @@ function startPlay() {
   LFOS.forEach(l => { l.phase = 0; });                     // LFO cycles start on the downbeat
   nextTime = ctx.currentTime + .08;
   playing = true;
+  busSend({ t: 'play' });                                  // any other BASSLINER303 tab (or SCRIBE's preview) goes quiet: one loop at a time
   startTicker();
   mediaSessionSet(true);
   raf = requestAnimationFrame(uiLoop);
@@ -2473,6 +2474,18 @@ function stopPlay() {
   $('#playBtn').innerHTML = ic('play'); $('#playBtn').setAttribute('aria-label', 'Play'); $('#playBtn').dataset.t = 'PLAY';
   $('#playBtn').classList.remove('on');
 }
+
+/* ---- one player across tabs: SCRIBE opens in its own tab, so this tab can still be playing when another BASSLINER303 starts.
+   Whoever presses PLAY last wins; SCRIBE's smiley pings first and, if a BASSLINER303 tab answers, closes itself to go back to it. */
+var BUS = null, TAB = Math.random().toString(36).slice(2);
+try { BUS = new BroadcastChannel('b303'); } catch (e) {}
+function busSend(m) { if (BUS) { try { BUS.postMessage(Object.assign({ from: TAB }, m)); } catch (e) {} } }
+if (BUS) BUS.onmessage = e => {
+  const m = e.data || {};
+  if (m.from === TAB) return;
+  if (m.t === 'play' && playing) stopPlay();
+  if (m.t === 'ping') busSend({ t: 'pong', to: m.from });
+};
 
 /* ================================================================== MIDI file */
 function buildMidi(pat, bpm) {

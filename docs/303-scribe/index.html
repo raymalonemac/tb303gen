@@ -1050,12 +1050,36 @@ if (typeof document !== 'undefined') {
     opt: { src: null, mono: 'hi', tr: 0, acc: 100, slide: true, dedupe: true, trim: true, start: 0, maxBars: 0 },
     pdf: { range: 'chunk', layout: 'big', paper: 'letter', orient: 'landscape' } };
 
+  /* one player across tabs (see BASSLINER303): SCRIBE opens in a new tab, so the BASSLINER303 tab it came from may still be there, playing.
+     The smiley asks; if that tab answers, this tab closes and you land back on it (loop still going). Otherwise it opens BASSLINER303 here. */
+  let BUS = null, backWait = null; const TAB = Math.random().toString(36).slice(2);
+  try { BUS = new BroadcastChannel('b303'); } catch (e) {}
+  const busSend = m => { if (BUS) { try { BUS.postMessage(Object.assign({ from: TAB }, m)); } catch (e) {} } };
+  if (BUS) BUS.onmessage = e => {
+    const m = e.data || {};
+    if (m.from === TAB) return;
+    if (m.t === 'play') { try { if (Player.playing) Player.stop(); } catch (x) {} }
+    if (m.t === 'pong' && m.to === TAB && backWait) { const f = backWait; backWait = null; f(); }
+  };
+  function backToBassliner() {
+    const nav = () => { try { localStorage.setItem('b303back', '1'); } catch (x) {} location.href = '../'; };
+    if (!BUS) return nav();
+    const t = setTimeout(() => { backWait = null; nav(); }, 250);
+    backWait = () => {
+      clearTimeout(t);
+      try { Player.stop(); } catch (x) {}
+      window.close();                                                   // works for a tab that was opened from BASSLINER303's SCRIBE button
+      setTimeout(nav, 300);                                             // the browser refused to close it: go there in this tab instead
+    };
+    busSend({ t: 'ping' });
+  }
+
   const LOGO = `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#c6f400" stroke="#101113" stroke-width="4"/><ellipse cx="23" cy="26" rx="3.6" ry="6" fill="#101113"/><ellipse cx="41" cy="26" rx="3.6" ry="6" fill="#101113"/><path d="M16 37 Q32 54 48 37" fill="none" stroke="#101113" stroke-width="4.5" stroke-linecap="round"/></svg><em class="lt">303<span>//</span>SCRIBE</em>`;
   $$('[data-logo]').forEach(e => e.innerHTML = LOGO);
   $$('[data-logo] svg').forEach(v => {                                   // the smiley takes you back to BASSLINER303
     v.style.cursor = 'pointer'; v.setAttribute('role', 'link'); v.setAttribute('aria-label', 'Back to BASSLINER303');
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = 'Back to BASSLINER303'; v.prepend(t);
-    v.addEventListener('click', e => { e.stopPropagation(); try { localStorage.setItem('b303back', '1'); } catch (x) {} location.href = '../'; });
+    v.addEventListener('click', e => { e.stopPropagation(); backToBassliner(); });
   });
 
   /* ---- device picker ---- */
@@ -1171,6 +1195,7 @@ if (typeof document !== 'undefined') {
     function play(steps, whenDone, from) {
       from = from || 0;
       stop();
+      busSend({ t: 'play' });                                           // BASSLINER303 stops its loop while the preview plays
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state === 'suspended') ctx.resume();
       const P = SOUND, sd = 60 / PREVIEW_BPM / 4, t0 = ctx.currentTime + 0.1;
