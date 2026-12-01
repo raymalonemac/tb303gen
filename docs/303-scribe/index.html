@@ -364,6 +364,29 @@ body.is-phone .bot .btn{padding:11px 8px;font-size:16px;border-radius:12px}
 body.is-phone .bot .count{font-size:13px;min-width:54px}
 body.is-phone .prog{height:4px}
 
+/* bars picker */
+.barsbox{text-align:center;max-width:680px}
+.barsbox>p{max-width:46ch;margin:0 auto}
+.bigval{font-family:var(--mono);font-weight:800;font-size:clamp(80px,16vw,140px);line-height:1;letter-spacing:-.05em;margin:24px 0 10px}
+.bsl{display:flex;align-items:center;gap:12px}
+.bsl .btn{width:54px;height:54px;justify-content:center;font-size:26px;padding:0;flex:none}
+#barsRange{flex:1;-webkit-appearance:none;appearance:none;height:14px;border-radius:10px;border:2.5px solid var(--ink);
+  background:linear-gradient(90deg,var(--acid) var(--p,50%),#fff var(--p,50%));accent-color:var(--ink)}
+#barsRange::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;border-radius:50%;background:#fff;border:4px solid var(--ink);box-shadow:0 3px 0 var(--ink);cursor:pointer}
+#barsRange::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--ink)}
+.barsmini{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:22px 0 4px}
+.barsmini i{width:12px;height:18px;border-radius:3px;border:1.5px solid var(--line2);background:#fff}
+.barsmini i.f{background:var(--line)}
+.barsmini i.on{border-color:var(--ink);background:var(--acid2)}
+.barsmini i.on.f{background:var(--acid)}
+.bact{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+.bact .btn{font-size:19px;padding:16px 26px;border-radius:16px}
+.bact .btn{flex-direction:column;gap:2px;justify-content:center}
+.bact .btn small{font-weight:600;opacity:.65;font-size:13px}
+body.is-phone .pdfbox{width:auto}
+body.is-phone .bigval{font-size:84px;margin:14px 0 6px}
+body.is-phone .bact .btn{flex:1;justify-content:center;font-size:16px;padding:14px 12px}
+
 /* print */
 #print{display:none}
 @media print{
@@ -502,6 +525,26 @@ body.is-phone .prog{height:4px}
     </div>
   </div>
 </div>
+<!-- ============ HOW MANY BARS ============ -->
+<div id="barsModal" class="modal" hidden>
+  <div class="pdfbox barsbox">
+    <h1>How many bars?</h1>
+    <p><b id="barsFile"></b> has <b id="barsTotal"></b> bars. Pick how many to write, starting from the first.</p>
+    <div class="bigval" id="barsVal">8</div>
+    <div class="bsl">
+      <button class="btn" data-bstep="-1">−</button>
+      <input type="range" id="barsRange" min="1" max="8" value="8" step="1">
+      <button class="btn" data-bstep="1">+</button>
+    </div>
+    <div class="barsmini" id="barsMini"></div>
+    <div class="bact">
+      <button class="btn primary" id="barsGo">Write 8 bars →</button>
+      <button class="btn acid" id="barsWhole">The whole thing</button>
+    </div>
+    <button class="btn" id="barsBack" style="margin-top:16px">← Pick another file</button>
+  </div>
+</div>
+
 <div id="drawerHost"></div>
 <div id="print"></div>
 
@@ -666,13 +709,15 @@ function build(midi, opt) {
     const st = steps.slice(b * 16, b * 16 + 16);
     bars.push({ bar: b + 1 + first / 16, steps: st, sig: st.map(x => x.t === 'N' ? 'N' + x.rel + (x.acc ? 'a' : '') + (x.sld ? 's' : '') : x.t).join(',') });
   }
+  const allBars = bars.length;
+  if (opt.maxBars && opt.maxBars < bars.length) bars.length = opt.maxBars;   // only write the first N bars
   const uniques = [], order = [], idx = {};
   for (const b of bars) {
     if (opt.dedupe && idx[b.sig] !== undefined) { uniques[idx[b.sig]].bars.push(b.bar); order.push(idx[b.sig]); continue; }
     idx[b.sig] = uniques.length; uniques.push({ steps: b.steps, bars: [b.bar] }); order.push(uniques.length - 1);
   }
   uniques.forEach(u => u.pitches = u.steps.filter(x => x.t === 'N'));
-  return { src, base, total, bars, uniques, order, dropped, folded, flatVel, noteCount: notes.length,
+  return { src, base, total, bars, allBars, uniques, order, dropped, folded, flatVel, noteCount: notes.length,
            accents: notes.filter(n => n.acc).length, slides: notes.filter(n => n.sld).length };
 }
 
@@ -1002,7 +1047,7 @@ if (typeof document !== 'undefined') {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const S = { dev: null, midi: null, file: '', R: null, chunk: 0, page: 0, pages: [],
-    opt: { src: null, mono: 'hi', tr: 0, acc: 100, slide: true, dedupe: true, trim: true, start: 0 },
+    opt: { src: null, mono: 'hi', tr: 0, acc: 100, slide: true, dedupe: true, trim: true, start: 0, maxBars: 0 },
     pdf: { range: 'chunk', layout: 'big', paper: 'letter', orient: 'landscape' } };
 
   const LOGO = `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#c6f400" stroke="#101113" stroke-width="4"/><ellipse cx="23" cy="26" rx="3.6" ry="6" fill="#101113"/><ellipse cx="41" cy="26" rx="3.6" ry="6" fill="#101113"/><path d="M16 37 Q32 54 48 37" fill="none" stroke="#101113" stroke-width="4.5" stroke-linecap="round"/></svg><em class="lt">303<span>//</span>SCRIBE</em>`;
@@ -1068,8 +1113,35 @@ if (typeof document !== 'undefined') {
       S.opt.tr = 0;
       $('#fileChip span').textContent = name;
       $('#err').textContent = '';
-      rebuild(true); show('guide');
+      askBars();
     } catch (e) { $('#err').textContent = '✕ ' + e.message; show('drop'); }
+  }
+
+  /* ---- how many bars to write? ---- */
+  function askBars() {
+    const full = build(S.midi, Object.assign({}, S.opt, { maxBars: 0 }));
+    if (!full) { S.opt.maxBars = 0; rebuild(true); show('guide'); return; }
+    const total = full.bars.length;
+    const m = $('#barsModal'), r = $('#barsRange');
+    r.max = total; r.value = Math.min(S.opt.maxBars || 8, total);
+    $('#barsFile').textContent = S.file;
+    $('#barsTotal').textContent = total;
+    $('#barsWhole').innerHTML = `The whole thing <small>${total} bar${total > 1 ? 's' : ''}</small>`;
+    $('#barsMini').innerHTML = full.bars.map(b => `<i class="${b.steps.some(x => x.t === 'N') ? 'f' : ''}"></i>`).join('');
+    const upd = () => {
+      const n = +r.value;
+      $('#barsVal').textContent = n;
+      $('#barsGo').innerHTML = `Write ${n} bar${n > 1 ? 's' : ''} →`;
+      $$('#barsMini i').forEach((el, i) => el.classList.toggle('on', i < n));
+      r.style.setProperty('--p', (total > 1 ? (n - 1) / (total - 1) * 100 : 100) + '%');
+    };
+    r.oninput = upd; upd();
+    const go = n => { S.opt.maxBars = n >= total ? 0 : n; m.hidden = true; rebuild(true); show('guide'); };
+    $('#barsGo').onclick = () => go(+r.value);
+    $('#barsWhole').onclick = () => go(total);
+    $('#barsBack').onclick = () => { m.hidden = true; show('drop'); };
+    $$('[data-bstep]').forEach(b => b.onclick = () => { r.value = Math.max(1, Math.min(total, +r.value + +b.dataset.bstep)); upd(); });
+    paint(m); m.hidden = false;
   }
 
   /* ---- 303 preview player (Web Audio) ---- */
@@ -1276,7 +1348,7 @@ if (typeof document !== 'undefined') {
     if (a.dataset.act === 'next4') next4(); else openPdf();
   });
   document.addEventListener('keydown', e => {
-    if ($('#guide').hidden || !$('#devModal').hidden || !$('#pdfModal').hidden || !$('#driveModal').hidden || !$('#fsModal').hidden || $('#drawerHost').innerHTML) return;
+    if ($('#guide').hidden || !$('#devModal').hidden || !$('#pdfModal').hidden || !$('#driveModal').hidden || !$('#fsModal').hidden || !$('#barsModal').hidden || $('#drawerHost').innerHTML) return;
     if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); go(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
@@ -1347,6 +1419,7 @@ if (typeof document !== 'undefined') {
       <div class="fld"><label class="l">Transpose</label><div class="stepper"><button data-tr="-12">−12</button><button data-tr="-1">−1</button><div class="v">${S.opt.tr > 0 ? '+' : ''}${S.opt.tr}</div><button data-tr="1">+1</button><button data-tr="12">+12</button></div></div>
       <div class="fld"><label class="l">Accent when velocity ≥ <b id="accV">${S.opt.acc}</b></label><input type="range" id="sAcc" min="1" max="127" value="${S.opt.acc}"></div>
       <div class="fld"><label class="l">Chords</label><select id="sMono"><option value="hi"${S.opt.mono === 'hi' ? ' selected' : ''}>Keep the highest note</option><option value="lo"${S.opt.mono === 'lo' ? ' selected' : ''}>Keep the lowest note</option></select></div>
+      <div class="fld"><label class="l">Bars to write: <b id="sBarsV">${S.opt.maxBars || (R ? R.allBars : "")}</b> of ${R ? R.allBars : ''}</label><input type="range" id="sBars" min="1" max="${R ? R.allBars : 1}" value="${S.opt.maxBars || (R ? R.allBars : 1)}"></div>
       <div class="fld"><label class="l">Write patterns starting at</label><select id="sStart">${startOptions(S.dev).map(o => `<option value="${o.v}"${o.v === S.opt.start ? ' selected' : ''}>${o.l}</option>`).join('')}</select></div>
       <div class="fld"><label class="l">Options</label>
         <label class="sw"><input type="checkbox" id="sSld"${S.opt.slide ? ' checked' : ''}>Slides from overlapping notes</label>
@@ -1363,6 +1436,8 @@ if (typeof document !== 'undefined') {
     $('#sAcc').onchange = e => upd('acc', +e.target.value);
     $('#sMono').onchange = e => upd('mono', e.target.value);
     $('#sStart').onchange = e => upd('start', +e.target.value);
+    $('#sBars').oninput = e => $('#sBarsV').textContent = e.target.value;
+    $('#sBars').onchange = e => upd('maxBars', +e.target.value >= R.allBars ? 0 : +e.target.value);
     $('#sSld').onchange = e => upd('slide', e.target.checked);
     $('#sDed').onchange = e => upd('dedupe', e.target.checked);
     $('#sTrim').onchange = e => upd('trim', e.target.checked);
