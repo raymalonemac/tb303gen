@@ -3414,6 +3414,13 @@ function init() {
     try { navigator.clipboard.writeText(txt).then(() => { $('#motCopy').textContent = 'COPIED'; setTimeout(() => { $('#motCopy').textContent = 'COPY'; }, 1200); }, () => {}); } catch (e) {}
   };
   $('#loadBtn').onclick = loadMidi;
+  $('#scribeBtn').addEventListener('click', () => {            // SCRIBE gets the loop that is on screen (it can still load another file itself)
+    try {
+      const bytes = buildMidi(shown, P.tempo); let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      localStorage.setItem('b303toscribe', JSON.stringify({ name: midiFileName(''), b64: btoa(bin), t: Date.now() }));
+    } catch (e) {}
+  });
   $('#dlBtn').onclick   = download;
   $('#driveBtn').onclick = saveToDrive;
   $('#styleBtn').onclick = styleMenu;

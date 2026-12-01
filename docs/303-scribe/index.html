@@ -1071,7 +1071,8 @@ if (typeof document !== 'undefined') {
     $$('[data-devchip] span').forEach(s => s.textContent = S.dev.name);
     $('#devModal').hidden = true;
     S.opt.start = 0;
-    if (S.midi) { rebuild(true); show('guide'); } else show('drop');
+    if (S.midi && S.pendingBars) { S.pendingBars = false; askBars(); }
+    else if (S.midi) { rebuild(true); show('guide'); } else show('drop');
   });
   $$('[data-devchip]').forEach(b => b.onclick = () => { $('#devModal').hidden = false; });
 
@@ -1113,9 +1114,19 @@ if (typeof document !== 'undefined') {
       S.opt.tr = 0;
       $('#fileChip span').textContent = name;
       $('#err').textContent = '';
-      askBars();
+      if (S.dev) askBars(); else S.pendingBars = true;      // before a device is picked the file waits; picking one asks how many bars
     } catch (e) { $('#err').textContent = '✕ ' + e.message; show('drop'); }
   }
+  /* hand-off from BASSLINER303 (same site): the loop on its screen arrives through localStorage, once, if it is fresh.
+     Opening Scribe any other way is unchanged, and "Load another file" works as usual. */
+  try {
+    const h = JSON.parse(store.get('b303toscribe') || 'null');
+    try { localStorage.removeItem('b303toscribe'); } catch (e) {}
+    if (h && h.b64 && Date.now() - h.t < 120000) {
+      const bin = atob(h.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      loadBuffer(u.buffer, h.name || 'BASSLINER303.mid');
+    }
+  } catch (e) {}
 
   /* ---- how many bars to write? ---- */
   function askBars() {
