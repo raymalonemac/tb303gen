@@ -3579,7 +3579,10 @@ init();
       nextTime = ctx.currentTime + Math.max(.02, ((at || epoch()) - epoch()) / 1000);
     },
     stop() { if (playing) stopPlay(); },
-    generate() { generate(); acidPaint(1); }
+    generate() { generate(); acidPaint(1); },
+    get(id) { const f = FBY[id]; return f ? toNorm(f, P[id]) : 0; },             // 0..1, as on the fader
+    set(id, n) { if (!FBY[id]) return; setParamN(id, n); modEval(); applyModAudio(); },   // also when the drawer is folded away and frames stop
+    fmt(id) { const f = FBY[id]; return f ? f.fmt(P[id]) : ''; }
   };
   window.B303_API = API;
   addEventListener('message', e => {
