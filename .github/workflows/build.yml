@@ -42,7 +42,8 @@ jobs:
           # install exactly into the standard folders (never "relocate" to an older copy elsewhere)
           pkgbuild --analyze --root pkgroot components.plist
           i=0; while /usr/libexec/PlistBuddy -c "Print :$i" components.plist >/dev/null 2>&1; do
-            /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" components.plist; i=$((i+1)); done
+            /usr/libexec/PlistBuddy -c "Delete :$i:BundleIsRelocatable" components.plist >/dev/null 2>&1 || true
+            /usr/libexec/PlistBuddy -c "Add :$i:BundleIsRelocatable bool false" components.plist; i=$((i+1)); done
           pkgbuild --root pkgroot --component-plist components.plist --install-location / \
             --scripts packaging/pkg-scripts --identifier com.raymalone.bassliner303 --version "1.0.${{ github.run_number }}" \
             BASSLINER303-macOS-Installer.pkg
