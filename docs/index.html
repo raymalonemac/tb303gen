@@ -3568,6 +3568,13 @@ init();
   if (q.get('embed') !== 'beatliner') return;
   MUTE.kick = true; MUTE.hat = true; refreshMS();
   const epoch = () => performance.timeOrigin + performance.now();
+  /* an absolute time (epoch ms, as heard at the speaker) -> this context's clock, through the output timestamp so both
+     pages line up at the speaker even if their audio latencies differ */
+  const ctxAt = at => {
+    try { const ts = ctx.getOutputTimestamp && ctx.getOutputTimestamp();
+      if (ts && ts.contextTime > 0) return ts.contextTime + (at - performance.timeOrigin - ts.performanceTime) / 1000; } catch (e) {}
+    return ctx.currentTime + (at - epoch()) / 1000;
+  };
   const tempo = b => { if (b) setParamN('tempo', (Math.max(60, Math.min(200, b)) - 60) / 140); };
   const API = {
     unlock() { unlockAudio(); },
@@ -3576,7 +3583,13 @@ init();
       tempo(bpm); unlockAudio(); if (!shown.length) generate();
       if (!playing) startPlay();
       active = pending || shown; pending = null; stepIdx = 0; queue.length = 0; lineage++; gateHeld = false;
-      nextTime = ctx.currentTime + Math.max(.02, ((at || epoch()) - epoch()) / 1000);
+      nextTime = Math.max(ctx.currentTime + .02, ctxAt(at || epoch() + 80));
+    },
+    sync(at) {                                            // once a bar: nudge our bar line onto the drums' bar line
+      if (!playing || !ctx || !at) return;
+      const sp = 60 / E.tempo / 4, bar = sp * 16, nb = nextTime + ((16 - stepIdx % 16) % 16) * sp;
+      let e = ctxAt(at) - nb; e -= Math.round(e / bar) * bar;
+      if (Math.abs(e) > .003 && nextTime + e > ctx.currentTime + .01) nextTime += e;
     },
     stop() { if (playing) stopPlay(); },
     generate() { generate(); acidPaint(1); },
@@ -3588,7 +3601,7 @@ init();
   addEventListener('message', e => {
     if (e.source !== parent) return;
     const m = e.data || {}; if (m.src !== 'beatliner' || !API[m.cmd]) return;
-    m.cmd === 'play' ? API.play(m.at, m.bpm) : m.cmd === 'tempo' ? API.tempo(m.bpm) : API[m.cmd]();
+    m.cmd === 'play' ? API.play(m.at, m.bpm) : m.cmd === 'sync' ? API.sync(m.at) : m.cmd === 'tempo' ? API.tempo(m.bpm) : API[m.cmd]();
   });
   try { parent.postMessage({ src: 'bassliner', cmd: 'ready' }, '*'); } catch (e) {}
 })();
