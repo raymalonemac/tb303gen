@@ -1,4 +1,8 @@
 name: Build plugins
+
+permissions:
+  contents: write
+
 on:
   push:
     paths-ignore:
@@ -24,10 +28,32 @@ jobs:
           cp -R "build/TB303Gen_artefacts/Release/AU/BASSLINER303.component" out/
           cp -R "build/TB303Gen_artefacts/Release/Standalone/BASSLINER303.app" out/
           cd out && zip -ry ../TB303Gen-universal.zip .
+      - name: Ad-hoc sign
+        run: |
+          codesign --force --deep -s - "build/TB303Gen_artefacts/Release/AU/BASSLINER303.component"
+          codesign --force --deep -s - "build/TB303Gen_artefacts/Release/VST3/BASSLINER303.vst3"
+          codesign --force --deep -s - "build/TB303Gen_artefacts/Release/Standalone/BASSLINER303.app"
+      - name: Build installer (.pkg)
+        run: |
+          mkdir -p pkgroot/Library/Audio/Plug-Ins/Components pkgroot/Library/Audio/Plug-Ins/VST3 pkgroot/Applications
+          cp -R build/TB303Gen_artefacts/Release/AU/BASSLINER303.component pkgroot/Library/Audio/Plug-Ins/Components/
+          cp -R build/TB303Gen_artefacts/Release/VST3/BASSLINER303.vst3 pkgroot/Library/Audio/Plug-Ins/VST3/
+          cp -R build/TB303Gen_artefacts/Release/Standalone/BASSLINER303.app pkgroot/Applications/
+          # install exactly into the standard folders (never "relocate" to an older copy elsewhere)
+          pkgbuild --analyze --root pkgroot components.plist
+          i=0; while /usr/libexec/PlistBuddy -c "Print :$i" components.plist >/dev/null 2>&1; do
+            /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" components.plist; i=$((i+1)); done
+          pkgbuild --root pkgroot --component-plist components.plist --install-location / \
+            --scripts packaging/pkg-scripts --identifier com.raymalone.bassliner303 --version "1.0.${{ github.run_number }}" \
+            BASSLINER303-macOS-Installer.pkg
+          pkgutil --payload-files BASSLINER303-macOS-Installer.pkg
+
       - uses: actions/upload-artifact@v4
         with:
           name: TB303Gen-universal
-          path: TB303Gen-universal.zip
+          path: |
+            TB303Gen-universal.zip
+            BASSLINER303-macOS-Installer.pkg
 
   windows:
     runs-on: windows-latest
@@ -44,7 +70,40 @@ jobs:
           Copy-Item -Recurse "build/TB303Gen_artefacts/Release/VST3/BASSLINER303.vst3" out/
           Copy-Item "build/TB303Gen_artefacts/Release/Standalone/BASSLINER303.exe" out/
           Compress-Archive -Path out/* -DestinationPath TB303Gen-windows.zip
+      - name: Build installer (.exe)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVer=1.0.${{ github.run_number }}" packaging\installer.iss
+          if (!(Test-Path BASSLINER303-Windows-Setup.exe)) { throw "installer not built" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: TB303Gen-windows
-          path: TB303Gen-windows.zip
+          path: |
+            TB303Gen-windows.zip
+            BASSLINER303-Windows-Setup.exe
+
+  release:
+    # Each build on main becomes a numbered release marked "latest", so these links always work:
+    #   https://github.com/raymalonemac/tb303gen/releases/latest/download/BASSLINER303-macOS-Installer.pkg
+    #   https://github.com/raymalonemac/tb303gen/releases/latest/download/BASSLINER303-Windows-Setup.exe
+    needs: [mac, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" out/BASSLINER303-macOS-Installer.pkg out/BASSLINER303-Windows-Setup.exe out/TB303Gen-universal.zip out/TB303Gen-windows.zip \
+            --target "${{ github.sha }}" --latest \
+            --title "BASSLINER303 $TAG" \
+            --notes "Installers: BASSLINER303-macOS-Installer.pkg (universal AU + VST3 + standalone app) and BASSLINER303-Windows-Setup.exe (64-bit VST3 + standalone app). The zips hold the same files for manual install."
+
