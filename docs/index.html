@@ -3560,6 +3560,35 @@ if (window.B303_STYLE === 'acid') setAcid(true);   // opens in the acid skin (?s
 if (window.B303_RAINBOW) startRainbow();      // ...with the colour cycle on
 
 init();
+/* EMBED: opened inside BEATLINER1000 (?embed=beatliner). BEATLINER is the clock: it starts, stops, sets the tempo and
+   generates. Its own drums play there, so this page's kick and hat start muted. Same-origin pages call B303_API directly
+   (keeps the tap's permission to start audio); otherwise the same commands arrive by postMessage. */
+(function () {
+  let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  if (q.get('embed') !== 'beatliner') return;
+  MUTE.kick = true; MUTE.hat = true; refreshMS();
+  const epoch = () => performance.timeOrigin + performance.now();
+  const tempo = b => { if (b) setParamN('tempo', (Math.max(60, Math.min(200, b)) - 60) / 140); };
+  const API = {
+    unlock() { unlockAudio(); },
+    tempo,
+    play(at, bpm) {                                       // start (or re-align) bar 1 at an absolute time in epoch ms
+      tempo(bpm); unlockAudio(); if (!shown.length) generate();
+      if (!playing) startPlay();
+      active = pending || shown; pending = null; stepIdx = 0; queue.length = 0; lineage++; gateHeld = false;
+      nextTime = ctx.currentTime + Math.max(.02, ((at || epoch()) - epoch()) / 1000);
+    },
+    stop() { if (playing) stopPlay(); },
+    generate() { generate(); acidPaint(1); }
+  };
+  window.B303_API = API;
+  addEventListener('message', e => {
+    if (e.source !== parent) return;
+    const m = e.data || {}; if (m.src !== 'beatliner' || !API[m.cmd]) return;
+    m.cmd === 'play' ? API.play(m.at, m.bpm) : m.cmd === 'tempo' ? API.tempo(m.bpm) : API[m.cmd]();
+  });
+  try { parent.postMessage({ src: 'bassliner', cmd: 'ready' }, '*'); } catch (e) {}
+})();
 /* FULL SCREEN: browsers only allow it after a tap, so the page goes full screen on the very first tap / key press (desktop and Android).
    iPhone Safari has no full screen for web pages: add the page to the Home Screen (Share > Add to Home Screen) and it opens full screen.
    ?fs=0 turns this off; Esc leaves full screen as usual. */
