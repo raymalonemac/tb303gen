@@ -3567,6 +3567,7 @@ init();
   let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
   if (q.get('embed') !== 'beatliner') return;
   MUTE.kick = true; MUTE.hat = true; refreshMS();
+  setParamN('volume', .53);                               // sits under the drums at 53%
   const epoch = () => performance.timeOrigin + performance.now();
   /* an absolute time (epoch ms, as heard at the speaker) -> this context's clock, through the output timestamp so both
      pages line up at the speaker even if their audio latencies differ */
