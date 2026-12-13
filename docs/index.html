@@ -37,6 +37,8 @@ body{min-height:100vh;
   background:
     radial-gradient(1000px 520px at 8% -8%, #0b3a36 0%, transparent 62%),
     radial-gradient(900px 560px at 100% 105%, #101c52 0%, transparent 60%),
+    radial-gradient(900px 480px at 92% 108%, #0b3a36 0%, transparent 60%),
+    radial-gradient(1000px 500px at 0% 100%, #101c52 0%, transparent 60%),
     var(--bg)}
 .app{max-width:1100px;margin:0 auto}
 
@@ -416,7 +418,7 @@ html.phone .srow input[type=text]{padding:12px;font-size:14px}
 .mixer .hfader .lbl{width:78px}
 .mixbody{flex-direction:column;align-items:stretch}
 .sliders.mix{width:100%;justify-content:space-between;gap:2px}
-.sliders.mix .fader{width:auto;flex:1 1 0;min-width:0}
+.sliders.mix .fader{width:auto;flex:1 1 0;min-width:0;border-radius:14px;padding:6px 4px 6px;background:rgba(4,8,12,.38);border:1px solid color-mix(in srgb,var(--col) 22%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--col) 18%,transparent),inset 0 0 10px color-mix(in srgb,var(--col) 7%,transparent)}
 .sliders.mix .lbl{font-size:10px}
 .sbtns{display:flex;flex-direction:column;gap:5px;align-items:stretch;width:100%;max-width:44px}
 .fader .mute,.fader .solo{appearance:none;-webkit-appearance:none;cursor:pointer;width:100%;max-width:42px;height:30px;border-radius:9px;font:700 11px inherit;letter-spacing:.04em;display:inline-flex;align-items:center;justify-content:center;
@@ -429,8 +431,9 @@ html.phone .srow input[type=text]{padding:12px;font-size:14px}
 html.txt .fader .solo[data-t]>.ic{display:none}
 html.txt .fader .solo[data-t]::before{content:attr(data-t);font-weight:700;font-size:12px}
 .fader.muted .trk,.fader.muted .val{opacity:.4}
-.fader>.sbtns:first-child{margin-bottom:-2px}
+.fader>.sbtns:first-child{margin-bottom:4px}
 .mixtweak{margin-top:10px}
+.mixtweak .hfader{border-radius:10px;padding:4px 8px;background:rgba(4,8,12,.38);border:1px solid color-mix(in srgb,var(--col) 22%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--col) 15%,transparent),inset 0 0 8px color-mix(in srgb,var(--col) 6%,transparent)}
 /* desktop / iPad: the mixer spans the full row - the strips on the left, the delay / reverb / distortion faders on the right */
 html:not(.phone) .panel[data-g="MIXER"]{grid-column:1/-1}
 html:not(.phone) .panel[data-g="MIXER"] .mixbody{flex-direction:row;align-items:center;gap:36px}
@@ -519,8 +522,60 @@ html.phone .lfo.full .shp{width:38px;height:32px}
 html.phone .lfo.full .lhead{gap:6px}
 html.phone .lfo.full .lsum{display:none}
 
+/* ===== floating windows ===== */
+.panels{position:relative}
+html:not(.phone) .panel.floating{
+  position:fixed;min-width:280px;min-height:160px;z-index:30;
+  box-shadow:0 8px 40px rgba(0,0,0,.7),0 0 30px color-mix(in srgb,var(--pc) 20%,transparent),inset 0 0 22px color-mix(in srgb,var(--pc) 7%,transparent);
+  transform-origin:50% 100%;will-change:transform;
+  display:block!important;resize:none;overflow:visible}
+html:not(.phone) .panel.floating .phead{
+  cursor:default;padding:0;margin:0 0 10px;user-select:none;-webkit-user-select:none}
+.win-drag-bar{
+  display:none;position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);
+  width:60px;height:14px;border-radius:0 0 10px 10px;background:color-mix(in srgb,var(--pc) 55%,#0a1118);
+  cursor:ns-resize;touch-action:none;z-index:2;
+  box-shadow:0 4px 12px color-mix(in srgb,var(--pc) 35%,transparent)}
+html:not(.phone) .panel.floating .win-drag-bar{display:block}
+.win-resize-corner{
+  position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;cursor:se-resize;
+  touch-action:none;z-index:3;
+  background:linear-gradient(135deg,transparent 50%,color-mix(in srgb,var(--pc) 65%,transparent) 50%);
+  border-radius:0 0 18px 0;display:none}
+html:not(.phone) .panel.floating .win-resize-corner{display:block}
+.win-title-bar{
+  display:none;background:color-mix(in srgb,var(--pc) 18%,rgba(4,8,12,.8));
+  margin:-18px -18px 12px;padding:10px 18px 10px;border-radius:18px 18px 0 0;
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+  font-size:10px;letter-spacing:.3em;font-weight:700;color:var(--pc);
+  display:none;align-items:center;gap:10px}
+html:not(.phone) .panel.floating .win-title-bar{display:flex}
+.win-title-bar .wt-close{
+  margin-left:auto;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--pc);
+  background:rgba(4,8,12,.5);color:var(--pc);font-size:14px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 0 10px color-mix(in srgb,var(--pc) 40%,transparent)}
+.win-title-bar .wt-close:hover{background:var(--pc);color:#031512}
+/* panel open/close toggles in toolbar */
+#winToolbar{
+  display:none;flex-wrap:wrap;gap:8px;margin:10px 0 4px;
+  align-items:center}
+html:not(.phone) #winToolbar{display:flex}
+.wintoggle{appearance:none;-webkit-appearance:none;cursor:pointer;padding:8px 16px;border-radius:999px;
+  font:700 11px inherit;letter-spacing:.14em;border:1.5px solid var(--wc,var(--g));
+  background:rgba(4,8,12,.55);color:var(--wc,var(--g));
+  box-shadow:0 0 10px color-mix(in srgb,var(--wc,var(--g)) 25%,transparent)}
+.wintoggle.on{background:var(--wc,var(--g));color:#031512;
+  box-shadow:0 0 18px color-mix(in srgb,var(--wc,var(--g)) 55%,transparent)}
+/* tilt angle indicator */
+#tiltIndicator{
+  display:none;position:fixed;top:16px;right:16px;z-index:200;
+  font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.12em;
+  color:var(--v);opacity:.7;pointer-events:none}
+html:not(.phone) #tiltIndicator{display:block}
+
 /* ===== acid smiley (top left) and the ACID skin: the look of 303//SCRIBE ===== */
-.acidbtn{flex:none;width:46px;height:46px;padding:0;margin:0 2px 0 0;border:0;background:none;cursor:pointer;border-radius:50%;transition:transform .25s}
+.acidbtn{flex:none;width:184px;height:184px;padding:0;margin:0 2px 0 0;border:0;background:none;cursor:pointer;border-radius:50%;transition:transform .25s;position:relative;z-index:2}
 .acidbtn svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 9px rgba(198,244,0,.6))}
 .acidbtn:hover{transform:rotate(-14deg) scale(1.1)}
 .acidbtn:active{transform:rotate(14deg) scale(.94)}
@@ -698,22 +753,40 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
     <button class="btn" id="renBtn" style="--col:var(--v);display:none" data-ic="pen" title="Rename this file (adds a name at the end)" aria-label="Rename"></button>
   </div>
 
+  <div id="winToolbar">
+    <button class="wintoggle on" id="wt-GENERATOR" style="--wc:var(--g)" data-wg="GENERATOR">GENERATOR</button>
+    <button class="wintoggle on" id="wt-SYNTH" style="--wc:var(--v)" data-wg="SYNTH">SYNTH</button>
+    <button class="wintoggle on" id="wt-MIXER" style="--wc:var(--v)" data-wg="MIXER">MIXER</button>
+    <button class="wintoggle on" id="wt-SETUP" style="--wc:var(--g)" data-wg="SETUP">SETUP</button>
+    <span style="color:var(--mut);font-size:10px;letter-spacing:.12em;font-weight:700;margin-left:6px">· DRAG BOTTOM BAR · RIGHT STICK = TILT</span>
+  </div>
+  <div id="tiltIndicator">TILT 0°</div>
   <nav id="tabs"><button data-tab="GENERATOR" data-ic="roll" aria-label="Generator" title="Generator"></button><button data-tab="SYNTH" data-ic="synth" aria-label="Synth" title="Synth"></button><button data-tab="MIXER" data-ic="mix" aria-label="Mixer" title="Mixer"></button><button data-tab="SETUP" data-ic="gear" aria-label="Setup" title="Setup"></button><button data-tab="LFO" data-ic="lfo" aria-label="LFOs" title="LFOs"></button></nav>
 
   <div class="panels">
     <section class="card panel" data-g="GENERATOR">
+      <div class="win-title-bar"><span>GENERATOR</span><button class="wt-close" data-wg="GENERATOR" title="Close">&#x2715;</button></div>
       <div class="phead"><button class="gname gbtn" title="Open full screen: Generator" aria-label="Generator - open full screen"><span class="gi" data-ic="roll"></span><span class="expand" data-ic="expand"></span></button><button class="pclose" aria-label="Close">&#x2715;</button></div>
       <div class="pbody"><div class="pcol"><div class="pads" id="pads-GENERATOR"></div><div class="hfaders" id="hf-GENERATOR"></div></div><div class="sliders" id="sl-GENERATOR"></div></div>
+      <div class="win-drag-bar" title="Drag to move"></div>
+      <div class="win-resize-corner" title="Drag to resize"></div>
     </section>
     <section class="card panel alt" data-g="SYNTH">
+      <div class="win-title-bar"><span>SYNTH</span><button class="wt-close" data-wg="SYNTH" title="Close">&#x2715;</button></div>
       <div class="phead"><button class="gname gbtn" title="Open full screen: Synth" aria-label="Synth - open full screen"><span class="gi" data-ic="synth"></span><span class="expand" data-ic="expand"></span></button><button class="pclose" aria-label="Close">&#x2715;</button></div>
       <div class="pbody"><div class="pcol"><div class="srow wrow"><span class="lab" data-ic="cognote" title="Waveform" aria-label="Waveform"></span><div class="seg" id="waveSw" role="group" aria-label="Waveform"><button type="button" data-w="sawtooth" class="on">SAW</button><button type="button" data-w="square">SQUARE</button></div></div><div class="pads" id="pads-SYNTH"></div></div><div class="sliders" id="sl-SYNTH"></div></div>
+      <div class="win-drag-bar" title="Drag to move"></div>
+      <div class="win-resize-corner" title="Drag to resize"></div>
     </section>
     <section class="card panel alt" data-g="MIXER">
-      <div class="phead"><button class="gname gbtn" title="Open full screen: Mixer" aria-label="Mixer - open full screen"><span class="gi" data-ic="mix"></span><span class="expand" data-ic="expand"></span></button><button class="pclose" aria-label="Close">&#x2715;</button></div>
+      <div class="win-title-bar"><span>MIXER</span><button class="wt-close" data-wg="MIXER" title="Close">&#x2715;</button></div>
+      <div class="phead"><button class="gname gbtn" title="Open full screen: Mixer" aria-label="Mixer - open full screen"><span class="gi" data-ic="mix"></span><span class="expand" data-ic="expand"></span></button><button class="btn" id="allSoloOffBtn" style="--col:var(--a);padding:7px 12px;font-size:10px;letter-spacing:.12em" title="Clear all solos" aria-label="All solo off">ALL SOLO OFF</button><button class="pclose" aria-label="Close">&#x2715;</button></div>
       <div class="pbody mixbody"><div class="sliders mix" id="sl-MIXER"></div><div class="hfaders mixer mixtweak" id="hf-MIXER"></div></div>
+      <div class="win-drag-bar" title="Drag to move"></div>
+      <div class="win-resize-corner" title="Drag to resize"></div>
     </section>
     <section class="card panel" data-g="SETUP" style="position:relative">
+      <div class="win-title-bar"><span>SETUP</span><button class="wt-close" data-wg="SETUP" title="Close">&#x2715;</button></div>
       <div class="gname" data-ic="gear" title="Setup" aria-label="Setup"></div>
       <a class="btn" id="scribeBtn" href="303-scribe/" target="_blank" title="Open 303//SCRIBE" style="--col:var(--v);position:absolute;top:10px;right:12px;z-index:2;display:inline-block;width:auto;min-width:0;padding:9px 16px;font-size:11px;letter-spacing:.14em;text-decoration:none;text-align:center">SCRIBE</a>
       <div class="pbody">
@@ -725,6 +798,8 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
         </div>
         <div class="sliders" id="sl-SETUP"></div>
       </div>
+      <div class="win-drag-bar" title="Drag to move"></div>
+      <div class="win-resize-corner" title="Drag to resize"></div>
     </section>
     <div id="lfoDock"></div>
   </div>
@@ -1563,11 +1638,15 @@ function cable(x1, y1, x2, y2, c1, c2, alpha, T, seed, th, pts) {
     } else cx2.bezierCurveTo(x1 + dx * .3, y1 + sag, x1 + dx * .7, y2 + sag, x2, y2);
   };
   cx2.globalAlpha = alpha; cx2.lineCap = 'round';
-  path(); cx2.strokeStyle = 'rgba(2,6,10,.9)'; cx2.lineWidth = th + 2.6; cx2.stroke();           // sleeve
+  // 3D cable: dark shadow core → coloured midlayer → bright highlight on top
+  path(); cx2.strokeStyle = 'rgba(1,3,6,.95)'; cx2.lineWidth = th + 5; cx2.stroke();             // outer shadow
+  path(); cx2.strokeStyle = 'rgba(2,6,10,.82)'; cx2.lineWidth = th + 2.6; cx2.stroke();          // sleeve
   const g = cx2.createLinearGradient(x1, 0, x2 + .01, 0); g.addColorStop(0, c1); g.addColorStop(1, c2);
-  if (!FAST) { cx2.shadowColor = SLIDE_COL; cx2.shadowBlur = 10; }
-  path(); cx2.strokeStyle = g; cx2.lineWidth = th; cx2.stroke();                                // cable
+  if (!FAST) { cx2.shadowColor = SLIDE_COL; cx2.shadowBlur = 12; }
+  path(); cx2.strokeStyle = g; cx2.lineWidth = th; cx2.stroke();                                 // cable colour
   cx2.shadowBlur = 0;
+  // 3D highlight: thin bright line near the top of the cable to simulate a rounded surface
+  path(); cx2.strokeStyle = 'rgba(255,255,255,.32)'; cx2.lineWidth = Math.max(.6, th * .32); cx2.stroke();  // highlight rim
   path(); cx2.strokeStyle = 'rgba(232,255,250,.95)'; cx2.lineWidth = Math.max(.8, th * .55);     // moving sparks
   cx2.setLineDash([1.5, 9]); cx2.lineDashOffset = -T * 34 - seed; cx2.stroke(); cx2.setLineDash([]);
   [[x1, y1, c1], [x2, y2, c2]].forEach(([x, y, c]) => {                                           // jacks
@@ -1831,7 +1910,8 @@ function drawFull(W, H) {
   shown.forEach((s, i) => {
     if (!s.a) return;
     const x = i * sw, y = noteY(s.p, r, H), w = Math.max(1.8, sw * .62);
-    pill(x, y, w, 4.5, stepCol(s), 8, 1);
+    pill(x, y, w, 4.5, stepCol(s), 18, 1);
+    if (!FAST) { cx2.globalAlpha = .4; cx2.shadowColor = stepCol(s); cx2.shadowBlur = 24; cx2.fillStyle = stepCol(s); rr(x, y - 4.5/2, w, 4.5, 3); cx2.fill(); cx2.shadowBlur = 0; cx2.globalAlpha = 1; }
     const nx = shown[i + 1];
     if (s.s && nx && nx.a) cable(x + w, y, (i + 1) * sw, noteY(nx.p, r, H), stepCol(s), stepCol(nx), .95, T, i * 1.7, .9);
   });
@@ -1886,7 +1966,8 @@ function drawZoom(W, H, view) {
       const al = k < cur ? .38 : 1, x = (k - s0) * sw, y = noteY(s.p, r, H), w = sw * .62;
       const rowH = (H - 42) / Math.max(1, r.hi - r.lo);
       const ph2 = Math.max(5, Math.min(11, rowH * .85));
-      pill(x, y, w, ph2, stepCol(s), k < cur ? 0 : 12, al);
+      pill(x, y, w, ph2, stepCol(s), k < cur ? 0 : 20, al);
+      if (!FAST && k >= cur) { cx2.globalAlpha = al * .35; cx2.shadowColor = stepCol(s); cx2.shadowBlur = 28; cx2.fillStyle = stepCol(s); rr(x, y - ph2/2, w, ph2, 3); cx2.fill(); cx2.shadowBlur = 0; cx2.globalAlpha = 1; }
       if (nextPat && k >= boundary) {                                  // notes of the incoming pattern get a pulsing outline
         cx2.globalAlpha = .55 + .45 * Math.sin(T * 7 + k * .4);
         cx2.strokeStyle = AC ? '#101113' : '#e8fffa'; cx2.lineWidth = 1.4; rr(x - 1.5, y - ph2 / 2 - 1.5, w + 3, ph2 + 3, 4); cx2.stroke();
@@ -3385,6 +3466,8 @@ function init() {
   });
   $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
   buildFaders();
+  const allSoloOffBtn = $('#allSoloOffBtn');
+  if (allSoloOffBtn) allSoloOffBtn.addEventListener('click', () => { Object.keys(SOLO).forEach(k => { SOLO[k] = false; }); refreshMS(); });
   modEval(); updateDots(); modFrame();
 
   const root = $('#root'), scale = $('#scale');
@@ -3515,16 +3598,16 @@ const AG = '#c6f400', AG2 = '#a8e000', AG3 = '#e9ff8a', INK = '#101113';
 const smiley = (x, y, r, rot, fill) => `<g transform="translate(${x} ${y}) rotate(${rot})"><circle r="${r}" fill="${fill || AG}" stroke="${INK}" stroke-width="${r * .08}"/><ellipse cx="${-r * .32}" cy="${-r * .2}" rx="${r * .11}" ry="${r * .2}" fill="${INK}"/><ellipse cx="${r * .32}" cy="${-r * .2}" rx="${r * .11}" ry="${r * .2}" fill="${INK}"/><path d="M${-r * .55} ${r * .15} Q0 ${r * .85} ${r * .55} ${r * .15}" fill="none" stroke="${INK}" stroke-width="${r * .1}" stroke-linecap="round"/></g>`;
 const svgUrl = (w, h, body, bg) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bg ? `<rect width="${w}" height="${h}" fill="${bg}"/>` : ''}${body}</svg>`)}")`;
 const ACID_BGS = [
-  () => ({ img: svgUrl(220, 220, smiley(55, 55, 34, -12) + smiley(165, 165, 34, 18) + `<circle cx="165" cy="55" r="6" fill="${AG2}"/><circle cx="55" cy="165" r="6" fill="${AG2}"/>`, '#f5ffd0'), size: '220px 220px' }),
+  () => ({ img: svgUrl(220, 220, `<circle cx="165" cy="55" r="6" fill="${AG2}"/><circle cx="55" cy="165" r="6" fill="${AG2}"/><circle cx="55" cy="55" r="20" fill="${AG}" stroke="${INK}" stroke-width="1.6"/><circle cx="165" cy="165" r="20" fill="${AG}" stroke="${INK}" stroke-width="1.6"/>`, '#f5ffd0'), size: '220px 220px' }),
   () => ({ img: svgUrl(1600, 1000, Array.from({ length: 14 }, (_, i) => `<circle cx="1250" cy="760" r="${80 + i * 90}" fill="none" stroke="${i % 2 ? AG3 : AG}" stroke-width="40"/>`).join(''), '#fbffe8'), size: 'cover' }),
   () => ({ img: svgUrl(80, 80, `<path d="M-20 20 L20 -20 M-20 100 L100 -20 M60 100 L100 60" stroke="${AG}" stroke-width="22"/><path d="M-20 60 L60 -20 M20 100 L100 20" stroke="${AG3}" stroke-width="6"/>`, '#fbffe8'), size: '80px 80px' }),
   () => ({ img: svgUrl(240, 120, [20, 60, 100].map((y, i) => `<path d="M0 ${y} Q30 ${y - 22} 60 ${y} T120 ${y} T180 ${y} T240 ${y}" fill="none" stroke="${i === 1 ? AG2 : AG}" stroke-width="${i === 1 ? 6 : 12}" stroke-linecap="round"/>`).join(''), '#f8ffde'), size: '240px 120px' }),
   () => ({ img: svgUrl(120, 120, `<rect width="60" height="60" fill="${AG}"/><rect x="60" y="60" width="60" height="60" fill="${AG}"/><circle cx="90" cy="30" r="5" fill="${INK}" opacity=".15"/><circle cx="30" cy="90" r="5" fill="${INK}" opacity=".15"/>`, '#ffffff'), size: '120px 120px' }),
   () => ({ img: svgUrl(1600, 1000, (() => { let q = ''; for (let y = 0; y < 1000; y += 40) for (let x = 0; x < 1600; x += 40) { const r = Math.max(0, 17 * (1 - Math.hypot(x - 300, y - 250) / 1300)); if (r > 1) q += `<circle cx="${x + (y / 40 % 2) * 20}" cy="${y}" r="${r.toFixed(1)}" fill="${AG}"/>`; } return q; })(), '#fbffe8'), size: 'cover' }),
-  () => ({ img: svgUrl(1600, 1000, `${[180, 260, 330, 420, 520].map((x, i) => `<rect x="${x + 980}" y="520" width="${30 + i * 6}" height="${120 + i * 70 % 230}" rx="20" fill="${AG}" stroke="${AG2}" stroke-width="8"/>`).join('')}${smiley(1300, 380, 120, -14, AG3)}${smiley(170, 860, 90, 20, AG3)}`, '#f6ffd8'), size: 'cover' }),
+  () => ({ img: svgUrl(1600, 1000, `${[180, 260, 330, 420, 520].map((x, i) => `<rect x="${x + 980}" y="520" width="${30 + i * 6}" height="${120 + i * 70 % 230}" rx="20" fill="${AG}" stroke="${AG2}" stroke-width="8"/>`).join('')}<circle cx="1300" cy="380" r="120" fill="${AG3}" stroke="${INK}" stroke-width="8"/><circle cx="170" cy="860" r="90" fill="${AG3}" stroke="${INK}" stroke-width="6"/>`, '#f6ffd8'), size: 'cover' }),
   () => ({ img: svgUrl(200, 140, `<path d="M0 110 L50 30 L50 110 L100 30 L100 110 L150 30 L150 110 L200 30 L200 110" fill="none" stroke="${AG}" stroke-width="10" stroke-linejoin="round"/><path d="M0 130 H200" stroke="${AG3}" stroke-width="4" stroke-dasharray="6 10"/>`, '#fbffe6'), size: '200px 140px' }),
   () => ({ img: svgUrl(1600, 1000, Array.from({ length: 24 }, (_, i) => { const a1 = i / 24 * Math.PI * 2, a2 = (i + .5) / 24 * Math.PI * 2, R = 2000, cx = 800, cy = 500; return i % 2 ? '' : `<path d="M${cx} ${cy} L${cx + R * Math.cos(a1)} ${cy + R * Math.sin(a1)} L${cx + R * Math.cos(a2)} ${cy + R * Math.sin(a2)}Z" fill="${AG}"/>`; }).join('') + `<circle cx="800" cy="500" r="120" fill="${AG3}"/>`, '#fbffe8'), size: 'cover' }),
-  () => ({ img: svgUrl(300, 260, smiley(60, 70, 22, 30) + smiley(220, 40, 14, -20, AG3) + smiley(170, 190, 26, -8) + `<rect x="20" y="180" width="60" height="22" rx="11" fill="${AG2}" transform="rotate(-25 50 191)"/><rect x="230" y="120" width="50" height="18" rx="9" fill="${AG}" transform="rotate(35 255 129)"/>`, '#f7ffdc'), size: '300px 260px' })
+  () => ({ img: svgUrl(300, 260, `<circle cx="60" cy="70" r="22" fill="${AG}" stroke="${INK}" stroke-width="1.6"/><circle cx="220" cy="40" r="14" fill="${AG3}" stroke="${INK}" stroke-width="1.2"/><circle cx="170" cy="190" r="26" fill="${AG}" stroke="${INK}" stroke-width="2"/><rect x="20" y="180" width="60" height="22" rx="11" fill="${AG2}" transform="rotate(-25 50 191)"/><rect x="230" y="120" width="50" height="18" rx="9" fill="${AG}" transform="rotate(35 255 129)"/>`, '#f7ffdc'), size: '300px 260px' })
 ];
 let acidOn = false, acidBg = Math.floor(Math.random() * ACID_BGS.length), acidFonts = false;
 function acidPaint(step) {                       // a new acid background (one per GENERATE, like one per page in 303//SCRIBE)
@@ -3558,6 +3641,195 @@ function setAcid(on) {
   }); }
 if (window.B303_STYLE === 'acid') setAcid(true);   // opens in the acid skin (?style=normal for the plain one)
 if (window.B303_RAINBOW) startRainbow();      // ...with the colour cycle on
+
+/* ===== FLOATING WINDOWS ===== */
+(function initFloatingWindows() {
+  if (document.documentElement.classList.contains('phone')) return;  // phone uses tabs, not windows
+
+  const isPhone = () => document.documentElement.classList.contains('phone');
+  let winTilt = 0;   // degrees of tilt applied while dragging
+
+  /* --- Place all panels as floating windows --- */
+  const panels = [...document.querySelectorAll('.panels .panel[data-g]')];
+  const WIN_STATE_KEY = 'b303wins';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(WIN_STATE_KEY) || '{}'); } catch (e) {}
+
+  // Default cascade positions
+  const defaults = { GENERATOR:[20,80], SYNTH:[360,80], MIXER:[20,420], SETUP:[700,80] };
+
+  function saveWins() {
+    const st = {};
+    panels.forEach(p => {
+      const g = p.dataset.g;
+      st[g] = { x: parseFloat(p.style.left)||0, y: parseFloat(p.style.top)||0,
+                w: p.offsetWidth, h: p.offsetHeight, hidden: p.classList.contains('win-hidden') };
+    });
+    try { localStorage.setItem(WIN_STATE_KEY, JSON.stringify(st)); } catch(e) {}
+  }
+
+  function bringToFront(panel) {
+    const all = document.querySelectorAll('.panel.floating');
+    let max = 30;
+    all.forEach(p => { const z = parseInt(p.style.zIndex||30); if (z > max) max = z; });
+    panel.style.zIndex = max + 1;
+  }
+
+  panels.forEach((panel, idx) => {
+    const g = panel.dataset.g;
+    if (isPhone()) return;
+    panel.classList.add('floating');
+
+    // Restore or set default position
+    const s = saved[g];
+    const [dx, dy] = defaults[g] || [20 + idx * 60, 80 + idx * 40];
+    let px = s ? s.x : dx, py = s ? s.y : dy;
+    px = Math.max(0, Math.min(window.innerWidth - 200, px));
+    py = Math.max(0, Math.min(window.innerHeight - 100, py));
+    panel.style.left = px + 'px';
+    panel.style.top  = py + 'px';
+    panel.style.zIndex = 30 + idx;
+
+    // Restore size
+    if (s && s.w && s.h) { panel.style.width = s.w + 'px'; panel.style.height = s.h + 'px'; }
+
+    if (s && s.hidden) { panel.style.display = 'none'; panel.classList.add('win-hidden'); }
+
+    // Bring to front on click
+    panel.addEventListener('pointerdown', () => bringToFront(panel), { capture: true });
+
+    // --- Title-bar drag (move) ---
+    const titleBar = panel.querySelector('.win-title-bar');
+    if (titleBar) {
+      let tx0, ty0, ex0, ey0, dragging = false;
+      titleBar.addEventListener('pointerdown', e => {
+        if (e.target.closest('.wt-close')) return;
+        dragging = true; titleBar.setPointerCapture(e.pointerId);
+        tx0 = parseFloat(panel.style.left)||0; ty0 = parseFloat(panel.style.top)||0;
+        ex0 = e.clientX; ey0 = e.clientY;
+        bringToFront(panel);
+      });
+      titleBar.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - ex0, dy = e.clientY - ey0;
+        panel.style.left = Math.max(0, tx0 + dx) + 'px';
+        panel.style.top  = Math.max(0, ty0 + dy) + 'px';
+        // Apply tilt based on vertical drag speed + right stick
+        const tilt = Math.max(-18, Math.min(18, dy * 0.08 + winTilt));
+        panel.style.transform = `rotate(${tilt.toFixed(1)}deg)`;
+      });
+      titleBar.addEventListener('pointerup', () => {
+        dragging = false; panel.style.transform = 'rotate(0deg)'; saveWins();
+      });
+      titleBar.addEventListener('pointercancel', () => {
+        dragging = false; panel.style.transform = 'rotate(0deg)';
+      });
+    }
+
+    // --- Bottom drag-bar (move) ---
+    const bar = panel.querySelector('.win-drag-bar');
+    if (bar) {
+      let tx0, ty0, ex0, ey0, dragging = false;
+      bar.addEventListener('pointerdown', e => {
+        dragging = true; bar.setPointerCapture(e.pointerId);
+        tx0 = parseFloat(panel.style.left)||0; ty0 = parseFloat(panel.style.top)||0;
+        ex0 = e.clientX; ey0 = e.clientY;
+        bringToFront(panel);
+      });
+      bar.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - ex0, dy = e.clientY - ey0;
+        panel.style.left = Math.max(0, tx0 + dx) + 'px';
+        panel.style.top  = Math.max(0, ty0 + dy) + 'px';
+        const tilt = Math.max(-18, Math.min(18, dy * 0.1 + winTilt));
+        panel.style.transform = `rotate(${tilt.toFixed(1)}deg)`;
+      });
+      bar.addEventListener('pointerup', () => {
+        dragging = false; panel.style.transform = 'rotate(0deg)'; saveWins();
+      });
+      bar.addEventListener('pointercancel', () => {
+        dragging = false; panel.style.transform = 'rotate(0deg)';
+      });
+    }
+
+    // --- Resize corner ---
+    const rc = panel.querySelector('.win-resize-corner');
+    if (rc) {
+      let rw0, rh0, ex0, ey0, resizing = false;
+      rc.addEventListener('pointerdown', e => {
+        resizing = true; rc.setPointerCapture(e.pointerId);
+        rw0 = panel.offsetWidth; rh0 = panel.offsetHeight;
+        ex0 = e.clientX; ey0 = e.clientY;
+        e.stopPropagation();
+      });
+      rc.addEventListener('pointermove', e => {
+        if (!resizing) return;
+        const nw = Math.max(260, rw0 + e.clientX - ex0);
+        const nh = Math.max(140, rh0 + e.clientY - ey0);
+        panel.style.width  = nw + 'px';
+        panel.style.height = nh + 'px';
+      });
+      rc.addEventListener('pointerup',     () => { resizing = false; saveWins(); });
+      rc.addEventListener('pointercancel', () => { resizing = false; });
+    }
+
+    // --- Close buttons (title bar X and pclose) ---
+    const closes = [...panel.querySelectorAll('.wt-close, .pclose')];
+    closes.forEach(btn => btn.addEventListener('click', () => {
+      panel.style.display = 'none'; panel.classList.add('win-hidden');
+      const tb = document.getElementById('wt-' + g);
+      if (tb) tb.classList.remove('on');
+      saveWins();
+    }));
+  });
+
+  // --- Toolbar toggle buttons ---
+  document.querySelectorAll('.wintoggle').forEach(btn => {
+    const g = btn.dataset.wg;
+    const panel = document.querySelector('.panel[data-g="' + g + '"]');
+    if (!panel) return;
+    if (panel.classList.contains('win-hidden')) btn.classList.remove('on');
+    btn.addEventListener('click', () => {
+      const hidden = panel.classList.contains('win-hidden');
+      if (hidden) {
+        panel.style.display = '';
+        panel.classList.remove('win-hidden');
+        btn.classList.add('on');
+        bringToFront(panel);
+      } else {
+        panel.style.display = 'none';
+        panel.classList.add('win-hidden');
+        btn.classList.remove('on');
+      }
+      saveWins();
+    });
+  });
+
+  // --- Right stick → tilt angle ---
+  const tiltEl = document.getElementById('tiltIndicator');
+  function gamepadTiltLoop() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const gp of pads) {
+      if (!gp) continue;
+      const ry = gp.axes[3] !== undefined ? gp.axes[3] : 0;   // right stick Y
+      const rx = gp.axes[2] !== undefined ? gp.axes[2] : 0;   // right stick X
+      winTilt = (Math.abs(ry) > 0.08 ? ry : 0) * 18 + (Math.abs(rx) > 0.08 ? rx : 0) * 8;
+      if (tiltEl) tiltEl.textContent = 'TILT ' + winTilt.toFixed(0) + '°';
+      break;
+    }
+    requestAnimationFrame(gamepadTiltLoop);
+  }
+  window.addEventListener('gamepadconnected', () => { requestAnimationFrame(gamepadTiltLoop); });
+
+  // Also fire on phone class change
+  window.addEventListener('resize', () => {
+    if (isPhone()) {
+      panels.forEach(p => { p.classList.remove('floating'); p.style.left=p.style.top=p.style.width=p.style.height=p.style.transform=''; });
+    } else {
+      panels.forEach(p => { if (!p.classList.contains('floating')) p.classList.add('floating'); });
+    }
+  });
+})();
 
 init();
 /* EMBED: opened inside BEATLINER1000 (?embed=beatliner). BEATLINER is the clock: it starts, stops, sets the tempo and
