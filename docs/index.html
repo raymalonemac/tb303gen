@@ -430,6 +430,11 @@ html.txt .fader .solo[data-t]>.ic{display:none}
 html.txt .fader .solo[data-t]::before{content:attr(data-t);font-weight:700;font-size:12px}
 .fader.muted .trk,.fader.muted .val{opacity:.4}
 .fader>.sbtns:first-child{margin-bottom:-2px}
+/* Six strips, six solos, and no way back but six more presses. This is
+   the way back. It wears the solo colour and it is dead until there is
+   something to clear, so it never reads as a thing you have to do. */
+.soloclear{--col:var(--c);padding:8px 13px;font-size:10px;letter-spacing:.13em;white-space:nowrap}
+html.phone .soloclear{padding:7px 10px;font-size:9px;letter-spacing:.08em}
 .mixtweak{margin-top:10px}
 /* desktop / iPad: the mixer spans the full row - the strips on the left, the delay / reverb / distortion faders on the right */
 html:not(.phone) .panel[data-g="MIXER"]{grid-column:1/-1}
@@ -710,7 +715,7 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
       <div class="pbody"><div class="pcol"><div class="srow wrow"><span class="lab" data-ic="cognote" title="Waveform" aria-label="Waveform"></span><div class="seg" id="waveSw" role="group" aria-label="Waveform"><button type="button" data-w="sawtooth" class="on">SAW</button><button type="button" data-w="square">SQUARE</button></div></div><div class="pads" id="pads-SYNTH"></div></div><div class="sliders" id="sl-SYNTH"></div></div>
     </section>
     <section class="card panel alt" data-g="MIXER">
-      <div class="phead"><button class="gname gbtn" title="Open full screen: Mixer" aria-label="Mixer - open full screen"><span class="gi" data-ic="mix"></span><span class="expand" data-ic="expand"></span></button><button class="pclose" aria-label="Close">&#x2715;</button></div>
+      <div class="phead"><button class="gname gbtn" title="Open full screen: Mixer" aria-label="Mixer - open full screen"><span class="gi" data-ic="mix"></span><span class="expand" data-ic="expand"></span></button><button class="btn soloclear" id="allSoloOff" title="Clear every solo" aria-label="Clear every solo" disabled>ALL SOLO OFF</button><button class="pclose" aria-label="Close">&#x2715;</button></div>
       <div class="pbody mixbody"><div class="sliders mix" id="sl-MIXER"></div><div class="hfaders mixer mixtweak" id="hf-MIXER"></div></div>
     </section>
     <section class="card panel" data-g="SETUP" style="position:relative">
@@ -1031,7 +1036,13 @@ function refreshMS() {
     s.sb.classList.toggle('on', SOLO[s.k]); s.sb.setAttribute('aria-pressed', SOLO[s.k]);
     s.el.classList.toggle('muted', !aud(s.k));
   });
+  const clr = document.getElementById('allSoloOff');
+  if (clr) clr.disabled = !anySolo();
 }
+document.getElementById('allSoloOff')?.addEventListener('click', () => {
+  Object.keys(SOLO).forEach(k => { SOLO[k] = false; });
+  refreshMS();
+});
 const WAKE = { delsend: 'del', revsend: 'rev' };                                   // distortion is NOT woken by touching its fader: use its ON button
 function wakeFx(id) { const k = WAKE[id]; if (k && MUTE[k]) { MUTE[k] = false; refreshMS(); } }      // touching a fader of an OFF effect switches it on
 const SLIDERS = { bars: 'GENERATOR', variation: 'GENERATOR', tempo: 'SETUP', volume: 'MIXER', kickvol: 'MIXER', hatvol: 'MIXER', delsend: 'MIXER', revsend: 'MIXER', distlevel: 'MIXER' };
