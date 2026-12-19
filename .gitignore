@@ -1,0 +1,9 @@
+
+# Notes and skills stay off GitHub, always.
+*.md
+*.MD
+*.skill
+skills/
+.claude/
+CLAUDE*
+AGENTS*
