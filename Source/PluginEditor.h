@@ -453,10 +453,12 @@ private:
     NButton fitBtn { "FIT", ui::cyan };
     NButton fullBtn { "FULL", ui::violet };                       // standalone only: native full screen
     void toggleFullScreen();
+    void lineMenu();
     ModalOverlay modal;
     KeysOverlay keysPage;
     StyleOverlay stylePage { proc };
     NButton styleBtn { "STYLE", ui::violet }, keysBtn { "KEYS", ui::green }, heartBtn { "PLAY SAVED LOOPS", ui::pink }, renBtn { "RENAME", ui::cyan }, driveBtn { "GOOGLE DRIVE", ui::green };
+    NButton lineBtn { "LINE: FREE", ui::green };                       // the ten kick-and-bass lines
     std::vector<std::unique_ptr<NButton>> rootBtns, scaleBtns;          // ROOT / SCALE rows of the setup panel (the combos stay hidden for the host)
     juce::Rectangle<int> rowR2, styleDotR;
     int lastDotState = -1;

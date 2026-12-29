@@ -1,3 +1,5 @@
+#include <string>
+#include <set>
 #include "../Source/Seed.h"
 #include "../Source/MidiImport.h"
 #include "../Source/Modulation.h"
@@ -110,6 +112,25 @@ int main(){
     std::vector<int> buf; auto& cs = tb::scaleVec(tb::kCustomScale, 0b000010010101u, buf);       // 0,2,4,7,... bits 0,2,4,7
     assert((cs == std::vector<int>{0, 2, 4, 7}) && &tb::scaleVec(2, 0, buf) == &tb::scales()[2]);
     puts("style ok");
+  }
+  {   // the ten lines: the rhythm is the line's own, the notes are in the scale and differ from one roll to the next
+    std::vector<int> buf; std::set<std::string> seen;
+    for (int l = 0; l < tb::kLines; ++l) for (int sc = 0; sc < 5; ++sc) for (int t = 0; t < 20; ++t)
+    {
+      R rr; rr.g.seed(t + 100 * l); auto s2 = tb::makeSeed(rr);
+      auto p = tb::resolve(s2, {.75f,.45f,.31f,.05f,.05f,4}, 38, tb::scales()[(size_t) sc], nullptr, l);
+      const char* w = tb::lineAt(l).steps; std::string key;
+      for (int i = 0; i < p.len; ++i)
+      {
+        const bool on = w[i % 16] != '.'; assert(p[(size_t) i].active == on); if (! on) continue;
+        const int d = ((int) p[(size_t) i].pitch - 38) % 12; const auto& v = tb::scales()[(size_t) sc];
+        assert(std::find(v.begin(), v.end(), d) != v.end());
+        if (w[i % 16] == '-') assert(p[(size_t) i].pitch == p[(size_t) i - 1].pitch && p[(size_t) i - 1].slide);
+        if (i < 16) key += (char) ('a' + d);
+      }
+      seen.insert(std::to_string(l) + key);
+    }
+    printf("lines: %d different bars out of 1000\n", (int) seen.size()); assert(seen.size() > 500);
   }
   delete sd;
 }

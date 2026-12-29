@@ -98,6 +98,8 @@ TB303Editor::TB303Editor (TB303Processor& p)
     for (auto* b : { &styleBtn, &keysBtn, &heartBtn, &renBtn, &driveBtn }) content.addAndMakeVisible (*b);
     driveBtn.onClick = [this] { driveFolderPress(); };
     renBtn.setVisible (false);
+    content.addAndMakeVisible (lineBtn);
+    lineBtn.onClick = [this] { lineMenu(); };
     styleBtn.onClick = [this] { stylePage.open(); };
     keysBtn.onClick  = [this] { keysPress(); };
     heartBtn.onClick = [this] { heartPress(); };
@@ -453,7 +455,7 @@ void TB303Editor::layoutAll()
 
     // --- generator + synth panels
     const bool showGen = normal || fgen, showSyn = normal || fsyn;
-    for (auto* c : { (juce::Component*) &groove, (juce::Component*) &notes, (juce::Component*) &octave, (juce::Component*) &bars, (juce::Component*) &variation })
+    for (auto* c : { (juce::Component*) &groove, (juce::Component*) &notes, (juce::Component*) &octave, (juce::Component*) &bars, (juce::Component*) &variation, (juce::Component*) &lineBtn })
         c->setVisible (showGen);
     for (auto* c : { (juce::Component*) &filter, (juce::Component*) &envelope, (juce::Component*) &waveBox })
         c->setVisible (showSyn);
@@ -477,6 +479,7 @@ void TB303Editor::layoutAll()
         groove.setBounds (left);
         bars.setBounds (in.removeFromLeft (fw));      in.removeFromLeft (gap);
         variation.setBounds (in.removeFromLeft (fw));
+        lineBtn.setBounds (genPanel.getRight() - 214 - (fgen ? 46 : 0), genPanel.getY() + 6, 200, 36);
         genTitleR = { genPanel.getX() + 14, genPanel.getY() + 8, 170, 30 };
     }
     if (showSyn)
@@ -794,6 +797,27 @@ void TB303Editor::refreshSetupButtons()
     const auto ft = drive ? juce::String ("SAVE TO DRIVE") : juce::String ("SAVE TO FOLDER");
     if (folderBtn.getButtonText() != ft) { folderBtn.setButtonText (ft); folderBtn.repaint(); }
     styleBtn.setToggleState (proc.styleIsOn(), juce::dontSendNotification);
+    const int ln = proc.pickedLine();
+    const auto lt = juce::String ("LINE: ") + (ln < 0 ? "FREE" : tb::lineAt (ln).name);
+    if (lineBtn.getButtonText() != lt) { lineBtn.setButtonText (lt); lineBtn.repaint(); }
+    lineBtn.setToggleState (ln >= 0, juce::dontSendNotification);
+}
+
+void TB303Editor::lineMenu()
+{
+    juce::PopupMenu m;
+    const int now = proc.pickedLine();
+    m.addItem (1, "FREE", true, now < 0);
+    m.addSeparator();
+    for (int i = 0; i < tb::kLines; ++i) m.addItem (i + 2, tb::lineAt (i).name, true, now == i);
+    juce::Component::SafePointer<TB303Editor> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&lineBtn), [safe] (int id)
+    {
+        if (safe == nullptr || id == 0) return;
+        safe->proc.pickLine (id - 2);
+        safe->refreshUndo();
+        safe->refreshSetupButtons();
+    });
 }
 
 void TB303Editor::showNotice (const TB303Processor::Notice& n)

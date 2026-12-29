@@ -1233,16 +1233,18 @@ function makeSeed() {
 }
 
 /* ---- the ten kick-and-bass lines (Dec 29, 2026), the same as in VR Lab and the rack. One bar each, against a kick on every
-   beat: 0 the root, c an octave up, a the tenth semitone, f the fifteenth, - the note before held on, . nothing.
-   A line keeps its notes; the faders still thin it out, accent it, slide it and send notes up. */
+   beat: 0 a low note, c a f high ones, - the note before held on, . nothing. The rhythm stays; the notes are rolled in the
+   chosen scale, the root more often than the rest, and GENERATE rolls them again. The faders thin a line out, accent it,
+   slide it and send notes up. */
 const LINES = [['RUNAWAY', '000cc0a0000cc0a0'], ['IN THREES', '.0-0-.0-.0-0-.0-'], ['PING-PONG', '0c0.c0c.0c0.c0c.'], ['OFFBEAT', '..0-..0-..0-..0-'], ['SWAYING', '.0cc.0c0.cca..c0'],
   ['GALLOP', '.0cc.0cc.0cc.0cc'], ['HAMMER', '0000..0-0000..0-'], ['SUMMIT', '..0c.c0c.c0f.a-c'], ['RICOCHET', '.c00.0c0.c0c.0c0'], ['EMBER', '.00c.0c0.00c.0cc']].map(([n, w]) => {
     const LIFT = { 0: 0, c: 12, a: 10, f: 15 }, c = [...w], at = i => { while (c[i] === '-') i--; return LIFT[c[i]] || 0; };
-    return { line: n, on: c.map(q => q !== '.'), up: c.map((q, i) => at(i)), tie: c.map((q, i) => c[i + 1] === '-') }; });
+    return { line: n, on: c.map(q => q !== '.'), up: c.map((q, i) => at(i)), tie: c.map((q, i) => c[i + 1] === '-'), hold: c.map(q => q === '-') }; });
 let curLine = -1;          // the line picked, or -1: the dice alone
-function lineStep(r, i, root, Q, S) {
+function lineStep(r, i, root, sc, Q, S) {
   const k = i % 16; if (!S.on[k] || r.n >= Q.notes * 2) return { a: 0, p: 0, x: false, s: false };
-  return { a: 1, p: root + S.up[k] + (!S.up[k] && r.o < Q.octave - .06 ? 12 : 0), x: r.a < Math.min(1, Q.accents * (S.up[k] ? 1.3 : .8)), s: S.tie[k] || r.s < Q.slides - .35 };
+  const o = sc[r.d < .4 ? 0 : Math.min(sc.length - 1, 1 + Math.floor((r.d - .4) / .6 * (sc.length - 1)))];
+  return { a: 1, p: root + o + (S.up[k] ? (o <= 7 ? 12 : 0) : r.o < Q.octave ? 12 : 0), x: r.a < Math.min(1, Q.accents * (S.up[k] ? 1.3 : .8)), s: S.tie[k] || r.s < Q.slides - .35 };
 }
 function pickLine(i) {
   curLine = i;
@@ -1257,7 +1259,7 @@ function refreshLines() { const on = curSeed && curSeed.sty && curSeed.sty.line;
 let curStyle = null;       // learned style used by the seed being resolved (null = the normal generator)
 function stepFrom(r, i, forceOn, root, sc, Q = P) {
   const S = curStyle;
-  if (S && S.line) return lineStep(r, i, root, Q, S);
+  if (S && S.line) return lineStep(r, i, root, sc, Q, S);
   let p = Q.notes;
   if (S) p = Math.min(1, p * S.rel[i % 16]);                           // the rhythm of the analysed files
   else if (i % 4 === 0 && p > 0) p = Math.min(1, p + .15);             // downbeats a bit denser
@@ -1289,6 +1291,7 @@ function resolve(seed, root, sc, Q = P) {
       const varied = bar % 4 !== 0 && seed.varRoll[k] < Q.variation * .5;
       const st = stepFrom(varied ? seed.alt[k] : seed.base[baseIdx][i], i, i === 0 && !varied && !seed.noForce, root, sc, Q);
       if (seed.pin && st.a && seed.pin[k] !== undefined) st.p = root + seed.pin[k];       // a loaded note that no scale degree can express
+      if (curStyle && curStyle.line && curStyle.hold[i] && st.a && i && out[out.length - 1].a) st.p = out[out.length - 1].p;   // held on: the same note
       out.push(st);
     }
   }

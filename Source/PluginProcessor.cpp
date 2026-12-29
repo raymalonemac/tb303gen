@@ -261,6 +261,7 @@ void TB303Processor::commit (const BassLine& line, bool immediate)
     lastRoot = line.root;
     lastScale = line.scale;
     lastMask = line.cmask;
+    lineSel = line.line;
     ++patternVersion;
 }
 
@@ -305,12 +306,13 @@ void TB303Processor::generatePattern()
     if (keysActive()) { root = 36 + keysRoot; sc = tb::kCustomScale; line->cmask = keysIvMask(); }
     else if (sc == tb::kCustomScale) line->cmask = lastMask.load();
     if (styleOn && styleHas) { line->useStyle = true; line->sty = style; }
+    line->line = lineSel;
     line->seed = tb::makeSeed (rng);
     line->hasSeed = true;
     line->root = root;
     line->scale = sc;
     std::vector<int> buf;
-    line->pat = tb::resolve (line->seed, toParams (currentGen()), root, tb::scaleVec (sc, line->cmask, buf), line->useStyle ? &line->sty : nullptr);
+    line->pat = tb::resolve (line->seed, toParams (currentGen()), root, tb::scaleVec (sc, line->cmask, buf), line->useStyle ? &line->sty : nullptr, line->line);
     if (keysActive() || sc == tb::kCustomScale) setRootScaleParams (root, sc);
 
     loadedName = {};
@@ -372,6 +374,19 @@ void TB303Processor::applyGen (const Gen& g)
     setRootScaleParams (lastRoot.load(), lastScale.load());
 }
 
+// the same dice poured into another rhythm; nothing on screen yet, or a loaded file, gets fresh dice
+void TB303Processor::pickLine (int i)
+{
+    lineSel = juce::jlimit (-1, tb::kLines - 1, i);
+    if (! shared.hasSeed || shared.seed.noForce != 0 || jukeOn) { generatePattern(); return; }
+    {
+        const juce::SpinLock::ScopedLockType lock (patternLock);
+        shared.line = lineSel;
+    }
+    if (histPos >= 0 && histPos < (int) history.size()) history[(size_t) histPos].line.line = lineSel;
+    retweak();
+}
+
 // same dice, new fader values -> new line, swapped in right away (no waiting for the bar line)
 void TB303Processor::retweak()
 {
@@ -379,7 +394,7 @@ void TB303Processor::retweak()
     const int root = lastRoot.load(), scale = lastScale.load();
     const auto mask = (std::uint16_t) (scale == tb::kCustomScale ? (keysActive() ? keysIvMask() : (unsigned) lastMask.load()) : 0u);
     std::vector<int> buf;
-    const auto pat = tb::resolve (shared.seed, toParams (currentGen()), root, tb::scaleVec (scale, mask, buf), shared.useStyle ? &shared.sty : nullptr);
+    const auto pat = tb::resolve (shared.seed, toParams (currentGen()), root, tb::scaleVec (scale, mask, buf), shared.useStyle ? &shared.sty : nullptr, shared.line);
     lastMask = mask;
     {
         const juce::SpinLock::ScopedLockType lock (patternLock);
@@ -647,7 +662,7 @@ void TB303Processor::generateEvents (juce::MidiBuffer& midi, double b0, double b
                 const tb::GenParams gp { mr.eff[tb::dNotes], mr.eff[tb::dAccents], mr.eff[tb::dSlides], mr.eff[tb::dOctave],
                                          mr.eff[tb::dVariation], audioLine.pat.bars() };
                 audioLine.pat = tb::resolve (audioLine.seed, gp, audioLine.root, tb::scaleVec (audioLine.scale, audioLine.cmask, scaleBuf),
-                                             audioLine.useStyle ? &audioLine.sty : nullptr);
+                                             audioLine.useStyle ? &audioLine.sty : nullptr, audioLine.line);
                 publishDirty = true;
             }
         }
@@ -932,6 +947,7 @@ void TB303Processor::getStateInformation (juce::MemoryBlock& dest)
     state.setProperty ("lastMask", (int) lastMask.load(), nullptr);
     state.setProperty ("keys", juce::String (keysOn ? 1 : 0) + "," + juce::String (keysRoot) + "," + juce::String ((int) keysPcs), nullptr);
     if (styleHas) state.setProperty ("style", juce::String (tb::styleToText (style)), nullptr);
+    state.setProperty ("line", snap.line, nullptr);
     state.setProperty ("loadedName", loadedName, nullptr);
     state.setProperty ("editorZoom", (double) editorZoom.load(), nullptr);
     state.setProperty ("lfoMasks", juce::String ((juce::int64) lfoMask[0].load()) + "," + juce::String ((juce::int64) lfoMask[1].load()) + ","
@@ -983,6 +999,7 @@ void TB303Processor::setStateInformation (const void* data, int size)
             line->pat[(size_t) i] = decodeStep (tokens[i].getIntValue());
         line->root = root;
         line->scale = scale;
+        line->line = juce::jlimit (-1, tb::kLines - 1, (int) vt.getProperty ("line", -1));
         line->cmask = (std::uint16_t) juce::jlimit (0, 4095, (int) vt.getProperty ("lastMask", 0));
         {
             const auto k = juce::StringArray::fromTokens (vt.getProperty ("keys").toString(), ",", "");

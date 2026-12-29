@@ -21,6 +21,7 @@ struct BassLine
     std::uint16_t cmask = 0;                             // intervals of the custom (KEYS) scale, when scale == tb::kCustomScale
     bool useStyle = false;                               // generated with STYLE on: the dice are read through sty
     tb::Style sty {};
+    int line = -1;                                       // one of the ten kick-and-bass lines (tb::lineAt), or -1
 };
 
 class TB303Processor : public juce::AudioProcessor,
@@ -56,6 +57,8 @@ public:
 
     // ---- UI-facing
     void generatePattern();
+    void pickLine (int i);                               // -1: free, the dice alone
+    int  pickedLine() const { return lineSel; }
     void previousPattern();
     void nextPattern();
     int historyIndex() const { return histPos; }
@@ -199,6 +202,7 @@ private:
     int histPos = -1;
     std::atomic<int> lastRoot { 36 }, lastScale { 0 };
     std::atomic<std::uint16_t> lastMask { 0 };
+    int lineSel = -1;                                    // the line GENERATE uses; follows whatever is on screen
     std::vector<int> scaleBuf;                           // custom-scale intervals on the audio thread (reserved in prepareToPlay)
 
     bool keysOn = false;

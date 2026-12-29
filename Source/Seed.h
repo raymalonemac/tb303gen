@@ -142,7 +142,41 @@ inline Step stepFrom (const Roll& r, const GenParams& P, int stepInBar, bool for
     return s;
 }
 
-inline Pattern resolve (const Seed& sd, const GenParams& P, int root, const std::vector<int>& scale, const Style* S = nullptr)
+// ---- the ten kick-and-bass lines, the same as in the web app. One bar each, against a kick on every beat:
+// 0 a low note, c a f high ones, - the note before held on, . nothing. The rhythm stays; the notes are rolled in the
+// chosen scale, the root more often than the rest, and GENERATE rolls them again.
+struct Line { const char* name; const char* steps; };
+constexpr int kLines = 10;
+inline const Line& lineAt (int i)
+{
+    static const Line L[kLines] {
+        { "RUNAWAY",   "000cc0a0000cc0a0" }, { "IN THREES", ".0-0-.0-.0-0-.0-" }, { "PING-PONG", "0c0.c0c.0c0.c0c." },
+        { "OFFBEAT",   "..0-..0-..0-..0-" }, { "SWAYING",   ".0cc.0c0.cca..c0" }, { "GALLOP",    ".0cc.0cc.0cc.0cc" },
+        { "HAMMER",    "0000..0-0000..0-" }, { "SUMMIT",    "..0c.c0c.c0f.a-c" }, { "RICOCHET",  ".c00.0c0.c0c.0c0" },
+        { "EMBER",     ".00c.0c0.00c.0cc" } };
+    return L[(size_t) std::clamp (i, 0, kLines - 1)];
+}
+
+inline Step lineStep (const Roll& r, const GenParams& P, int k, int root, const std::vector<int>& scale, const Line& L)
+{
+    Step s;
+    const char c = L.steps[k];
+    if (c == '.' || r.note >= P.notes * 2.f) return s;
+    int from = k;
+    while (from > 0 && L.steps[from] == '-') --from;
+    const bool high = L.steps[from] != '0', tie = k + 1 < kStepsPerBar && L.steps[k + 1] == '-';
+    const int n = (int) scale.size();
+    const int idx = r.degree < 0.4f ? 0 : std::min (n - 1, 1 + (int) ((r.degree - 0.4f) / 0.6f * (float) (n - 1)));
+    const int o = scale[(size_t) idx];
+    s.active = true;
+    s.pitch  = (std::uint8_t) std::clamp (root + o + (high ? (o <= 7 ? 12 : 0) : (r.octave < P.octave ? 12 : 0)), 0, 127);
+    s.accent = r.accent < std::min (1.f, P.accents * (high ? 1.3f : 0.8f));
+    s.slide  = tie || r.slide < P.slides - 0.35f;
+    return s;
+}
+
+// line: one of the ten above, or -1 for the dice alone (or the learned style)
+inline Pattern resolve (const Seed& sd, const GenParams& P, int root, const std::vector<int>& scale, const Style* S = nullptr, int line = -1)
 {
     Pattern out;
     const int nb = std::clamp (P.bars, kMinBars, kMaxBars);
@@ -159,6 +193,13 @@ inline Pattern resolve (const Seed& sd, const GenParams& P, int root, const std:
             const size_t k = (size_t) (bar * kStepsPerBar + i);
             const bool varied = bar % 4 != 0 && sd.varRoll[k] < P.variation * 0.5f;
             const Roll& r = varied ? sd.alt[k] : sd.base[(size_t) baseIdx][(size_t) i];
+            if (line >= 0)
+            {
+                const Line& L = lineAt (line);
+                out[k] = lineStep (r, P, i, root, scale, L);
+                if (L.steps[i] == '-' && i > 0 && out[k].active && out[k - 1].active) out[k].pitch = out[k - 1].pitch;   // held on: the same note
+                continue;
+            }
             out[k] = stepFrom (r, P, i, i == 0 && ! varied && ! sd.noForce, root, scale, S);    // bar line always has a note
             if (out[k].active && sd.pin[k] != 0)                             // a loaded note that no scale degree can express
                 out[k].pitch = (std::uint8_t) std::clamp (root + (int) sd.pin[k] - kPinBias, 0, 127);
