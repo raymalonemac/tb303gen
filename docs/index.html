@@ -308,6 +308,13 @@ body.lfo-full:not(.pfull){overflow:hidden}
 .btn.primary .ic,.btn.on .ic{filter:none}
 .srow.keyson select,.srow.keyson .btngrp{opacity:.4}
 .btngrp{display:none}
+#lineKeys{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:7px;margin:4px 0 14px}
+#lineKeys button{appearance:none;-webkit-appearance:none;cursor:pointer;border:1px solid #1d3040;border-radius:9px;background:rgba(4,8,12,.6);color:var(--mut);padding:9px 4px;font:700 11px inherit;font-family:inherit;letter-spacing:.05em;min-width:0;white-space:nowrap;touch-action:manipulation}
+#lineKeys button.on{background:var(--g);border-color:var(--g);color:#031512}
+html.phone #lineKeys{grid-template-columns:repeat(3,1fr)}
+html.phone #lineKeys button{padding:12px 4px}
+html.acid #lineKeys button{background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+html.acid #lineKeys button.on{background:var(--acid)}
 html:not(.phone) .setupcol select{display:none}                    /* iPad / desktop: buttons instead of drop-downs */
 html:not(.phone) .btngrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 html:not(.phone) .setupcol .pair{flex-wrap:wrap}
@@ -708,6 +715,7 @@ html.acid .sp-tile:active{background:var(--col);box-shadow:0 1px 0 var(--ink);tr
   <div class="panels">
     <section class="card panel" data-g="GENERATOR">
       <div class="phead"><button class="gname gbtn" title="Open full screen: Generator" aria-label="Generator - open full screen"><span class="gi" data-ic="roll"></span><span class="expand" data-ic="expand"></span></button><button class="pclose" aria-label="Close">&#x2715;</button></div>
+      <div id="lineKeys" role="group" aria-label="Bass lines"></div>
       <div class="pbody"><div class="pcol"><div class="pads" id="pads-GENERATOR"></div><div class="hfaders" id="hf-GENERATOR"></div></div><div class="sliders" id="sl-GENERATOR"></div></div>
     </section>
     <section class="card panel alt" data-g="SYNTH">
@@ -1224,9 +1232,32 @@ function makeSeed() {
   };
 }
 
+/* ---- the ten kick-and-bass lines (Dec 29, 2026), the same as in VR Lab and the rack. One bar each, against a kick on every
+   beat: 0 the root, c an octave up, a the tenth semitone, f the fifteenth, - the note before held on, . nothing.
+   A line keeps its notes; the faders still thin it out, accent it, slide it and send notes up. */
+const LINES = [['RUNAWAY', '000cc0a0000cc0a0'], ['IN THREES', '.0-0-.0-.0-0-.0-'], ['PING-PONG', '0c0.c0c.0c0.c0c.'], ['OFFBEAT', '..0-..0-..0-..0-'], ['SWAYING', '.0cc.0c0.cca..c0'],
+  ['GALLOP', '.0cc.0cc.0cc.0cc'], ['HAMMER', '0000..0-0000..0-'], ['SUMMIT', '..0c.c0c.c0f.a-c'], ['RICOCHET', '.c00.0c0.c0c.0c0'], ['EMBER', '.00c.0c0.00c.0cc']].map(([n, w]) => {
+    const LIFT = { 0: 0, c: 12, a: 10, f: 15 }, c = [...w], at = i => { while (c[i] === '-') i--; return LIFT[c[i]] || 0; };
+    return { line: n, on: c.map(q => q !== '.'), up: c.map((q, i) => at(i)), tie: c.map((q, i) => c[i + 1] === '-') }; });
+let curLine = -1;          // the line picked, or -1: the dice alone
+function lineStep(r, i, root, Q, S) {
+  const k = i % 16; if (!S.on[k] || r.n >= Q.notes * 2) return { a: 0, p: 0, x: false, s: false };
+  return { a: 1, p: root + S.up[k] + (!S.up[k] && r.o < Q.octave - .06 ? 12 : 0), x: r.a < Math.min(1, Q.accents * (S.up[k] ? 1.3 : .8)), s: S.tie[k] || r.s < Q.slides - .35 };
+}
+function pickLine(i) {
+  curLine = i;
+  if (!curSeed || curSeed.pin || J.on) { generate(); return; }       // nothing yet, or a loaded file: fresh dice
+  const h = history[hpos], sd = Object.assign({}, curSeed);          // a copy, so the takes before this one keep theirs
+  if (i >= 0) sd.sty = LINES[i]; else if (styleOn && STYLE) sd.sty = STYLE; else delete sd.sty;
+  curSeed = sd; if (h) h.seed = sd;
+  retweak();
+}
+function refreshLines() { const on = curSeed && curSeed.sty && curSeed.sty.line; document.querySelectorAll('#lineKeys button').forEach(b => { const y = b.dataset.l === (on || (curSeed && !curSeed.pin ? '' : '?')); b.classList.toggle('on', y); b.setAttribute('aria-pressed', y); }); }
+
 let curStyle = null;       // learned style used by the seed being resolved (null = the normal generator)
 function stepFrom(r, i, forceOn, root, sc, Q = P) {
   const S = curStyle;
+  if (S && S.line) return lineStep(r, i, root, Q, S);
   let p = Q.notes;
   if (S) p = Math.min(1, p * S.rel[i % 16]);                           // the rhythm of the analysed files
   else if (i % 4 === 0 && p > 0) p = Math.min(1, p + .15);             // downbeats a bit denser
@@ -1333,7 +1364,8 @@ function generate() {
   if (keysActive()) { curRoot = 36 + KEYS.root; curScale = keysScale(); }
   else if (sv === 'r' && styleOn && STYLE) curScale = styleScale();           // the scales the analysed files lean to
   curSeed = makeSeed(); loadedName = '';
-  if (styleOn && STYLE) curSeed.sty = STYLE;
+  if (curLine >= 0) curSeed.sty = LINES[curLine];
+  else if (styleOn && STYLE) curSeed.sty = STYLE;
   const pat = resolve(curSeed, curRoot, SCALES[curScale].i);
 
   undoStack.length = 0; redoStack.length = 0; gesture = heldPtrs.size ? { snap: snapGen() } : null;   // a finger may still be holding a control
@@ -1347,7 +1379,7 @@ function generate() {
 function goHistory(i) {
   if (i < 0 || i >= history.length) return;
   hpos = i;
-  curRoot = history[i].root; curScale = history[i].scale; curSeed = history[i].seed; loadedName = history[i].name || '';
+  curRoot = history[i].root; curScale = history[i].scale; curSeed = history[i].seed; loadedName = history[i].name || ''; curLine = curSeed && curSeed.sty && curSeed.sty.line ? LINES.indexOf(curSeed.sty) : -1;
   GEN_IDS.forEach(id => setFader[id](history[i].gen[id]));
   undoStack.length = 0; redoStack.length = 0; gesture = heldPtrs.size ? { snap: snapGen() } : null;
   showPattern(history[i].pat);
@@ -1463,9 +1495,9 @@ function updateInfo() {
   let n = 0, a = 0, sl = 0;
   shown.forEach(s => { if (s.a) { n++; if (s.x) a++; if (s.s) sl++; } });
   const key = ROOTS[curRoot % 12];
-  const html = (curSeed && curSeed.sty ? '<b>STYLE</b><span class="sep">/</span>' : '') + (loadedName ? '<b>LOADED ' + loadedName.replace(/[<&]/g, '') + '</b><span class="sep">/</span>' : '') + '<b>' + key + ' ' + SCALES[curScale].n + '</b><span class="sep">/</span>' + shown.length / BAR + ' bars<span class="sep">/</span>' + n + ' notes<span class="sep">/</span>' +
+  const html = (curSeed && curSeed.sty ? '<b>' + (curSeed.sty.line || 'STYLE') + '</b><span class="sep">/</span>' : '') + (loadedName ? '<b>LOADED ' + loadedName.replace(/[<&]/g, '') + '</b><span class="sep">/</span>' : '') + '<b>' + key + ' ' + SCALES[curScale].n + '</b><span class="sep">/</span>' + shown.length / BAR + ' bars<span class="sep">/</span>' + n + ' notes<span class="sep">/</span>' +
     a + ' accents<span class="sep">/</span>' + sl + ' slides<span class="sep">/</span>' + Math.round(P.tempo) + ' bpm';
-  if (html !== infoHtml) { infoHtml = html; el.innerHTML = html; }
+  if (html !== infoHtml) { infoHtml = html; el.innerHTML = html; refreshLines(); }
 }
 
 let toastTimer = null;
@@ -2639,7 +2671,7 @@ function loadBytes(name, bytes, silent) {
   if (!silent) jukeStop();
   try { r = midiToPattern(parseMidi(bytes)); }
   catch (e) { if (silent) return false; modal({ title: 'CAN\'T LOAD FILE', err: true, file: name, text: String(e.message || e), buttons: [{ label: 'OK', primary: true }] }); return false; }
-  loadedName = name;
+  loadedName = name; curLine = -1;
   curRoot = r.root; curScale = r.scale;
   if (r.bpm >= 60 && r.bpm <= 200) setFader.tempo(r.bpm);
   const sd = seedFromPattern(r.pat, curRoot, SCALES[curScale].i);          // editable straight away
@@ -3342,6 +3374,8 @@ function init() {
   const qkShow = () => document.querySelectorAll('#qkSw button').forEach(b => b.classList.toggle('on', (b.dataset.q === '1') === QUIRKS));
   document.querySelectorAll('#qkSw button').forEach(b => { b.onclick = () => { QUIRKS = b.dataset.q === '1'; try { localStorage.setItem('b303quirks', QUIRKS ? '1' : '0'); } catch (e) {} qkShow(); }; });
   qkShow();
+  ['', ...LINES.map(l => l.line)].forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.l = n; b.textContent = n || 'FREE'; b.title = n ? 'Bass line: ' + n.toLowerCase() : 'No fixed line: the dice alone'; b.onclick = () => pickLine(i - 1); $('#lineKeys').appendChild(b); });
+  refreshLines();
   let m0 = 'text';
   setMenuMode(m0 === 'text');
   armAudioUnlock();
